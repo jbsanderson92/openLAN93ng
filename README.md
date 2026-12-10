@@ -45,7 +45,7 @@ The 2003–2006 Saab 9-3 (`9440`) separates real-time drivetrain control, cabin 
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | **P-Bus** | 2-wire differential CAN (`ISO 11898`, `CAN-H` Blue / `CAN-L` White) | `500 kbps` | `Pin 6` (`H`), `Pin 14` (`L`) | `CIM`, `ICM2` | Powertrain & stability; **`120 Ω` in `CIM` + `120 Ω` in `T8 ECM`** (`60 Ω` parallel) |
 | **I-Bus** | 1-wire `GMLAN SWCAN` (`SAE J2411`, Green `0.5 mm²`, `0–5V` data / `12V` `HVWU`) | `33.333 kbps` | `Pin 1` | `CIM`, `ICM2` | Cabin, lighting, doors, cluster, climate & locks; distributed ~`9.1 kΩ` transceiver loads |
-| **O-Bus** | `MOST25` plastic optical fiber ring (`650 nm` red LED) | `22.5 MHz` | None *(bridged via P-Bus)* | `ICM2` *(sole master)* | Audio/telematics/nav (`EHU`, `AMP1`, `AMP2`, `CDF`/`CDC`, `DVD`, `CU`/`PU`) & chime audio |
+| **O-Bus** | `MOST25` plastic optical fiber ring (`650 nm` red LED) | `22.5 MHz` | None *(bridged via P-Bus)* | `ICM2` *(sole master)* | Audio/telematics/nav (`EHU`, `CDF`/`CDCF`, `AMP1`, `AMP2`, `CDCR`, `DVD`, `CU`/`PU`, `DAB`) & chime audio |
 | **SID-HPD** | Half-duplex differential UART over CAN physical layer (`8N1`) | `115.2 kbps` | None | `ICM2` *(Pins 7–9)* | Dedicated point-to-point link from `ICM2` to dash-top `SID` (`384×64` green + `64×64` amber LCD) |
 
 ### 1.2 P-Bus Topology & Pass-Through Chain (`500 kbps`)
@@ -59,14 +59,14 @@ The 2003–2006 Saab 9-3 (`9440`) separates real-time drivetrain control, cabin 
 
 ![I-Bus Topology Diagram](images/IBusDiagram.png)
 
-- **Redundant Closed Loop (`F6I04A`):** Unlike a linear bus, I-Bus leaves **`703` (`CIM` Pin 4)**, threads in/out through `540` (`MIU` 8→7) → `342` (`UEC` 3→2/50F) → `597` (`AHM`) / `J100` (`DDM`/`RLDM` stubs) → `701` (`REC` 5→4/6, `SPA`/`SRM` stubs) → `J105` (`PDM`/`RRDM`/`DSM` stubs) → `707` (`BCM` B41→B40) → `216` (`ACC` 29→28) → `736` (`ICM` 2→1) → `J72` (`726` `SLM`/`ISM` stub) → `331` (`ACM` 9→8), and **returns to `703` (`CIM` Pin 20)**, with OBD-II `445` Pin 1 fed from `CIM` Pin 19.
+- **Redundant Closed Loop (`F6I04A`):** Unlike a linear bus, I-Bus leaves **`703` (`CIM` Pin 4)**, threads in/out through `540` (`MIU` 8→7) → `342` (`UEC` 3→2/50F) → `597` (`AHM`) / `J100` (`DDM`/`RLDM` stubs) → `701` (`REC` 5→4/6, `SPA`/`SRM` stubs) → `J105` (`PDM`/`RRDM`/`DSM` stubs) → `707` (`BCM` B41→B40) → `216` (`ACC` 29→28) → `736` (`ICM` 2→1) → `J72` (`ISM` & `726` `SLM` console stubs) → `331` (`ACM` 9→8), and **returns to `703` (`CIM` Pin 20)**, with OBD-II `445` Pin 1 fed from `CIM` Pin 19.
 - **Harness Rule:** Unplugging **one** pass-through module opens one side of the ring while both halves remain connected back through `CIM` (`Pins 4 & 20`), whereas unplugging **two** pass-through modules isolates every ECU trapped between them. Always jumper pass-through pins (`ICM 1↔2`, `MIU 7↔8`, `BCM B40↔B41`, `ACC 28↔29`) when removing hardware.
 
 ### 1.4 O-Bus Optical Ring (`22.5 MHz` MOST25) & `SID-HPD` Link
 
 ![O-Bus Topology Diagram](images/OBusDiagram.png)
 
-- **Optical Ring Isolation:** **No powertrain or body ECU connects to O-Bus.** `ICM` (`736`) is the sole ring master and diagnostic proxy (`P-Bus 0x251–0x25A`). Any break in the optical loop (`ICM → CU/PU → DVD → AMP2 → AMP1 → EHU → CDF → ICM`) mutes factory MOST audio and turn-signal click synthesis, but **never** affects engine starting or CAN communication.
+- **Optical Ring Isolation:** **No powertrain or body ECU connects to O-Bus.** `ICM` (`736`) is the sole ring master and diagnostic proxy (`P-Bus 0x251–0x25A`). Any break in the optical loop (`ICM → CU/PU → DVD → CDCR → AMP2 → AMP1 → EHU → CDF/CDCF → ICM`, plus optional `DAB`) mutes factory MOST audio and turn-signal click synthesis, but **never** affects engine starting or CAN communication.
 - **`SID-HPD` Differential UART:** `ICM2` wakes `SID` (`541`) with `+5V` on `Pin 9` and exchanges `[DLC][Opcode][Args...][Checksum]` packets (`Checksum = (DLC + sum(payload)) & 0xFF`, `0x1C` `ACK` / `0x1B` `NAK`) at `115,200 bps` over `Pins 7–8`.
 
 ---
@@ -79,9 +79,9 @@ Every addressable controller across P-Bus, I-Bus, and O-Bus:
 | :---: | :--- | :--- | :---: | :--- | :---: | :---: | :---: |
 | `589A` | **`ECM` (`T8`)** | Trionic 8 Engine Control Module | P-Bus | Dual Motorola `MC68332` (`55569581`) | — | — | `0x7E0` → `0x7E8` / `0x5E8` |
 | `502a` | **`TCM`** | Aisin `AW55-50SN` Transmission Control | P-Bus | Renesas `SH7055` (`55560822 AA`) | — | — | `0x7E1` → `0x7E9` / `0x5E9` |
-| `382/671` | **`ESP` / `ABS`** | Electronic Stability / Brake Control (+ `658` `YRS`) | P-Bus | Bosch/ATE (`ESP` + Yaw Rate Sensor) | — | — | `0x243`/`0x7E2`* (P-Bus) |
-| `664` | **`AHL`** | Automatic Headlamp Leveling *(Xenon)* | P-Bus | Xenon range controller | — | — | P-Bus physical diag |
-| `703` | **`CIM`** | Column Integration Module *(Master Gateway)* | **P + I** | Renesas `M16C/6N4` (`12842079 AA`) | `0x621` | `0x570`* | `0x241` → `0x641` / `0x541` |
+| `382/671` | **`ESP` / `ABS`** | Electronic Stability / Brake Control (+ `658` `YRS`) | P-Bus | Bosch/ATE (`ESP` + Yaw Rate Sensor) | — | — | `0x243` → `0x643` / `0x543` *(P-Bus)* |
+| `664` | **`AHL`** | Automatic Headlamp Leveling *(Xenon)* | P-Bus | Xenon range controller | — | — | `0x249` → `0x649` / `0x549` *(P-Bus)* |
+| `703` | **`CIM`** | Column Integration Module *(Master Gateway)* | **P + I** | Renesas `M16C/6N4` (`12842079 AA`) | `0x621` | `0x570`* | P: `0x245` → `0x645` / `0x545`; I: `0x241` → `0x641` / `0x541` |
 | `736` | **`ICM2`** | Infotainment Control Module *(MOST Gateway)* | **P + I + O** | NEC `V850/SF1` (`12782531 AA`) | `0x627` | — | `0x247` → `0x647` / `0x547` |
 | `707` | **`BCM`** | Body Control Module *(Master Clock/Lights)* | I-Bus | Freescale `MC9S12` (`12779988 AA`) | `0x622` | `0x571` | `0x242` → `0x642` / `0x542` |
 | `702D` | **`DDM`** | Driver Door Module | I-Bus | Motorola `MC68HC908AZ60A` (`12772005 BA`) | `0x623` | `0x573` | `0x243` → `0x643` / `0x543` |
@@ -95,10 +95,12 @@ Every addressable controller across P-Bus, I-Bus, and O-Bus:
 | `182` | **`SRM`** | Sunroof Module *(or Convertible `CTM`)* | I-Bus | NEC `78K0` (`12755983 EA`) | `0x62D` | `0x57F` | `0x24D` → `0x64D` / `0x54D` |
 | `342` | **`UEC`** | Underhood Electrical Center | I-Bus | NEC `78K0` (`12783250 BE`) | `0x62F` | `0x582` | `0x24F` → `0x64F` / `0x54F` |
 | `630` | **`SPA`** | Saab Parking Assistance | I-Bus | `MC68HC08` / `S12` (`12782474 AA`) | `0x63B` | `0x577` | `0x25B` → `0x65B` / `0x55B` |
-| `726` | **`SLM` / `ISM`** | Steering Column Lock / Ignition Switch | I-Bus | Ignition switch controller (`0x090` TX) | `0x62x` | `0x57x` | I-Bus physical diag |
-| `331` | **`ACM` (`SDM`)** | Airbag / Sensing & Diagnostic Module | I-Bus | SRS controller (`0x070` TX) | `0x62x` | `0x57x` | I-Bus physical diag |
-| `597` | **`AHM` / `PHM`** | Auxiliary / Parking Heater & `TPMS` (`0x530`) | I-Bus | Optional regional/equipment nodes | `0x62x` | `0x57x` | I-Bus physical diag |
-| `353–729` | **O-Bus Slaves** | `EHU`, `AMP1`, `AMP2`, `CDF`/`CDC`, `DVD`, `CU`/`PU` | O-Bus | Bridged to P-Bus by `ICM2` (`12761497`+) | — | — | `0x251–0x25A` → `0x651–0x65A` / `0x551–0x55A` |
+| `726` | **`SLM`** | Shift Lever Module *(Automatic Gear Selector)* | I-Bus | Floor shifter controller *(Auto only)* | `0x63C` | — | `0x25C` → `0x65C` / `0x55C` |
+| `725` | **`ISM`** | Ignition Switch Module *(+ `SCL` on `CIM` LIN)* | I-Bus | Console key switch (`0x090` TX; `SCL` is `CIM` LIN slave) | — | `0x570`* | Via `CIM` (`0x241` / `0x245`) |
+| `331` | **`ACM` (`SDM`)** | Airbag / Sensing & Diagnostic Module | I-Bus | SRS controller (`0x070` TX) | `0x637` | `0x57D` | `0x257` → `0x657` / `0x557` |
+| `597` | **`PHM` / `AHM`** | Parking / Auxiliary Fuel-Fired Heater | I-Bus | Optional heater controller | `0x63E` | `0x57E` | `0x25E` → `0x65E` / `0x55E` |
+| — | **`TPMS`** | Tire Pressure Monitoring System (`0x530` TX) | I-Bus | Optional 4-corner RF receiver | `0x63F` | `0x580` | `0x25F` → `0x65F` / `0x55F` |
+| `353–752` | **O-Bus Slaves** | `EHU`, `CDF`/`CDCF`, `AMP1`, `AMP2`, `CDCR`, `DVD`, `CU`/`PU`, `DAB` | O-Bus | Bridged to P-Bus by `ICM2` (`12761497`+) | — | — | `0x251–0x25A` → `0x651–0x65A` / `0x551–0x55A` *(P-Bus)* |
 
 ---
 
@@ -133,7 +135,7 @@ flowchart LR
         ACC_BODY["ACC (0x400), SPA (0x183),<br/>Doors (0x320–0x350),<br/>SRM (0x470), DSM (0x480)"]
     end
 
-    OBUS["O-Bus (MOST25)<br/>EHU, AMP1/2, CDC, DVD, CU"]
+    OBUS["O-Bus (MOST25)<br/>EHU, CDF/CDCF, AMP1/2, CDCR, DVD, CU/PU, DAB"]
     SID["SID-HPD (115.2k UART)<br/>384×64 LCD + Icons"]
 
     PBUS <--> CIM <--> IBUS
@@ -165,7 +167,11 @@ flowchart LR
 | **`0x180`** | `ESP → P-Bus` (`DLC = 4`, `30 ms`): Fast 16-bit BE chassis sensor (`b2:b3`) | `CIM/SPA → I-Bus` (`DLC = 5`): Bridged drivetrain / turbo boost telemetry |
 | **`0x210`** | `CIM → P-Bus` (`DLC = 2`): Gateway status | `BCM/CIM → I-Bus` (`DLC = 8`): Body locks, `ESP` lamp (`b0[6:5]`), `LHD/RHD` (`b5[7]`) |
 | **`0x220`** | `CIM → P-Bus` (`DLC = 8`): Column gateway status | `CIM → I-Bus` (`DLC = 8`): Steering angle & comfort status |
-| **`0x242` / `0x243`** | `T8 → P-Bus` (`0x242` gateway) / `ESP` diag | `Tester → BCM` (`0x242`) / `Tester → DDM` (`0x243`) physical GMLAN diagnostics |
+| **`0x242`** | `T8 → P-Bus` (`DLC = 8`): Auxiliary powertrain gateway frame | `Tester → BCM` (I-Bus physical GMLAN diag request) |
+| **`0x243` / `0x543` / `0x643`** | `Tester ↔ ESP/ABS` (P-Bus physical GMLAN diag trio) | `Tester ↔ DDM` (I-Bus physical GMLAN diag trio) |
+| **`0x245` / `0x545` / `0x645`** | `Tester ↔ CIM` (P-Bus physical GMLAN diag trio) | `Tester ↔ ACC` (I-Bus physical GMLAN diag trio) |
+| **`0x249` / `0x549` / `0x649`** | `Tester ↔ AHL` (P-Bus Xenon headlamp leveling diag trio) | `Tester ↔ REC` (I-Bus physical GMLAN diag trio) |
+| **`0x257` / `0x557` / `0x657`** | `Tester ↔ ICM2 (CU/PU MOST25 Proxy)` (P-Bus physical diag trio) | `Tester ↔ ACM (Airbag/SDM)` (I-Bus physical diag trio) |
 | **`0x290`** | `ESP/YRS → P-Bus` (`DLC = 8`): 4 × 14-bit yaw rate & lateral acceleration | `CIM → I-Bus` (`DLC = 5`, `200 ms`): Turn-signal (`b4[7:6]`) & wiper/washer stalks |
 | **`0x300`** | `T8 → P-Bus` (`DLC = 8`, `100 ms`): Powertrain & raw fuel telemetry (`b6`) | `BCM → I-Bus` (`DLC = 2`, `200 ms`): Exterior lighting command & high-beam telltale |
 | **`0x301`** | `T8 → P-Bus` (`DLC = 8`, `100 ms`): Secondary boost & powertrain warning (`b0[3]`) | `CIM → P-Bus/Gateway` (`DLC = 1`): Auxiliary status |
@@ -179,8 +185,8 @@ flowchart LR
 
 - **1-Byte Node-Alive Monitors (`0x570`–`0x582`, I-Bus, `DLC = 1`):** Supervised by `ICM2` (`RX[07..25]`). Each body ECU packs its 3-bit health state into `b0[7:5]` (`b0 >> 5 == 1` → **`0x20`** nominal healthy).
 - **GMLAN Diagnostic Trios (`ISO 15765-2`):**
-  - **Functional Broadcast (`0x101` on P-Bus & I-Bus, `0x7DF` OBD-II on P-Bus):** `01 28` (`DisableNormalComm` — mutes periodic frames during diagnostics), `01 3E` / `02 3E 80` (`TesterPresent`), `01 20` (`ReturnToNormal`).
-  - **Physical Request → `USDT` / `UUDT`:** Every GMLAN body/gateway node listens on **`0x240 + ID`** (`0x251–0x25A` for MOST slaves, `0x25B` for `SPA`, `0x7E0`/`0x7E1` for `T8`/`TCM`), answers single/multi-frame ISO-TP commands (`0x10`, `0x1A`, `0x3B`, `0x3E`, `0xA5`, `0xAE`) on **`0x640 + ID`** (`0x7E8`/`0x7E9`), and streams `0xA9` DTCs / `0xAA` live DPIDs on **`0x540 + ID`** (`0x5E8`/`0x5E9`), terminating every DTC list with **`81 00 00 00 7E`** (`0 DTCs` when sent alone).
+  - **Functional Broadcast (`0x101` on P-Bus & I-Bus, `0x7DF` OBD-II on P-Bus):** GMLAN functional frames on `0x101` use extended addressing with **`b0 = 0xFE`** target functional address: `FE 01 28` (`DisableNormalComm` — mutes periodic frames during diagnostics), `FE 01 3E` / `FE 02 3E 80` (`TesterPresent`), `FE 01 20` (`ReturnToNormal`). *(OBD-II `0x7DF` uses standard `02 01 0C ...` framing.)*
+  - **Physical Request → `USDT` / `UUDT`:** Every GMLAN body/gateway node listens with standard 1-byte ISO-TP PCI on **`0x240 + ID`** (`0x241`–`0x25F`, `0x251–0x25A` on P-Bus for MOST slaves, `0x7E0`/`0x7E1` for `T8`/`TCM`), answers single/multi-frame ISO-TP commands (`0x10`, `0x1A`, `0x3B`, `0x3E`, `0xA5`, `0xAE`) on **`0x640 + ID`** (`0x7E8`/`0x7E9`), and streams `0xA9` DTCs / `0xAA` live DPIDs on **`0x540 + ID`** (`0x5E8`/`0x5E9`), terminating every DTC list with **`81 00 00 00 7E`** (`0 DTCs` when sent alone). For `$A9 81` DTC queries, **`03 A9 81 12`** is sent exclusively to **`ECM` (`0x7E0`)** and **`CU` (`0x257`)**, while **`03 A9 81 10`** is used for all other ECUs.
   - **`0xAE` (`DeviceControl`) Actuation:** Directly commands relays, lamps, steppers, gauges, or Starter Relay `R8` for bench testing; automatically releases if `0x3E` (`TesterPresent`) lapses for **`> 2000 ms`** (or immediately on `CPID 0x00` / `SID 0x20`).
 
 ---
@@ -194,10 +200,10 @@ Standard 11-bit CAN identifiers across **I-Bus (`33.333 kbps`)** and **P-Bus (`5
 | **`0x060`** | I-Bus | 3 | `500 ms` + Event | `CIM` | **All I-Bus Nodes** | **Master Ignition, Sleep Gate & Battery:** `b0:b1` = `00 00` Sleep, `40 00` Key-In, `00 20` Acc, `00 60` Ign ON, `00 A0` Run/Crank; `b2` = battery V (`0x8A` ≈ `13.8V`) | `00 A0 8A` |
 | **`0x070`** | I-Bus | 2–4 | `500 ms` | `ACM` (`SDM`) | `MIU`, `ICM2`, `ACC` | **Airbag / SRS Status:** `b0[7]` (`0x80`) & `b0[5]` (`0x20`) = SRS warning telltale & SID fault flags | `00 00` |
 | **`0x080`** | Dual | 8 | Event / Sync | `CIM` | Gateway / `CIM` | High-priority gateway synchronization frame | `00 00 00 00 00 00 00 00` |
-| **`0x090`** | I-Bus | 1 | `500–3000 ms` | `SLM` / `ISM` | `CIM`, `MIU`, `ICM2`, `UEC`, `REC`, `ACC`, `DSM` | **Ignition Switch / Column Lock Status:** `b0[7]` (`0x80`) active; `b0[6]` (`0x40`) = switch/lock fault after 1 s settle | `80` |
+| **`0x090`** | I-Bus | 1 | `500–3000 ms` | `ISM` | `CIM`, `MIU`, `ICM2`, `UEC`, `REC`, `ACC`, `DSM` | **Ignition Switch Module Status:** `b0[7]` (`0x80`) active; `b0[6]` (`0x40`) = switch fault after 1 s settle *(distinct from `726 SLM` Shift Lever Module & `CIM` LIN `SCL`)* | `80` |
 | **`0x091`** | I-Bus | 4 | `200–500 ms` | `CIM` *(from ESP)* | `MIU`, `ICM2`, `REC`, `ACC` | **Bridged Brake & ABS/EBD Status:** `b1[7]` (`0x80`) = **Brake pedal active**; `b0 & 0x0C`, `b1 & 0x13` = ABS/EBD warning lamps; `b3` cruise flags | `00 80 00 00` |
 | **`0x100`** | I-Bus | 0 | Event (Wake) | Any I-Bus ECU | **All I-Bus Transceivers** | **SWCAN High-Voltage Wake-Up (`HVWU`):** Empty `DLC = 0` frame driven at `12V` (`MODE0=0, MODE1=1`) to wake sleeping transceivers | *(empty, DLC 0)* |
-| **`0x101`** | **P + I** | 8 | On Diag (`<2 s`) | Tester | **All GMLAN Nodes** | **Functional GMLAN Broadcast:** ISO-TP functional `0x28` (`DisableNormalComm`), `0x3E` (`TesterPresent`), `0x20` (`ReturnToNormal`) | `01 3E 00 00 00 00 00 00` |
+| **`0x101`** | **P + I** | 8 | On Diag (`<2 s`) | Tester | **All GMLAN Nodes** | **Functional GMLAN Broadcast:** Extended target `b0 = 0xFE` + ISO-TP `FE 01 28` (`DisableNormalComm`), `FE 01 3E` (`TesterPresent`), `FE 01 20` (`ReturnToNormal`) | `FE 01 3E 00 00 00 00 00` |
 | **`0x102`** | P-Bus | 8 | Event / Sync | `CIM` | `T8`, `TCM` | High-priority P-Bus powertrain gateway synchronization | `00 00 00 00 00 00 00 00` |
 | **`0x108`** | I-Bus | 6–7 | `50–100 ms` | `CIM` *(from T8/ESP)* | `MIU`, `ICM2`, `BCM`, `UEC`, `REC`, `ACC`, `SPA`, Doors, `SRM`, `DSM` | **Bridged Powertrain Telemetry:** `b0[0]` = engine running, `b0[2:1]` oil/temp gate, `b1:b2` = 16-bit BE **`RPM`**, `b3:b4` = 16-bit BE **`km/h × 10`**, `b5[0]` = **`MIL`/`CEL`** | `01 03 52 03 E8 00` |
 | **`0x110`** | P-Bus | 7–8 | `10 ms` | `T8 ECM` | `TCM`, `ESP`, `CIM`, `ICM2` | **Fast Engine RPM, Torque & Pedal:** `b0[7]` (`0x80`) valid; `b1:b2` = 16-bit BE **`RPM`**; `b3` = pedal (`>0xCC` driving lockout); `b4:b6` = actual engine torque | `80 03 52 00 00 00 00 00` |
@@ -227,32 +233,38 @@ Standard 11-bit CAN identifiers across **I-Bus (`33.333 kbps`)** and **P-Bus (`5
 | **`0x220`** | I-Bus | 8 | `500 ms` | `CIM` | `ICM2`, `BCM`, `MIU`, `REC`, `DDM`, `PDM` | **Steering & Comfort Gateway:** `b0[4,3,1]` steering/column flags, `b5:b6` comfort state, `b7[4:0]` status | `10 00 00 00 00 00 00 00` |
 | `0x220` | P-Bus | 8 | Periodic | `CIM` | Chassis | P-Bus column comfort gateway frame | `00 00 00 00 00 00 00 00` |
 | **`0x230`** | I-Bus | 1 | `500 ms` | `CIM` *(from TCM)* | `MIU`, `ICM2`, `BCM`, `ACC`, `DDM`, `PDM` | **Bridged Automatic Gear Display (`PRNDM`):** `b0[6:4]` = gear display enum (`P/R/N/D/M`); `b0[7]` (`0x80`) = check-gearbox warning | `00` |
-| **`0x241`** | **P + I** | 8 | On Diag | Tester | `CIM` | **GMLAN Physical Diag Request → `CIM`** (ISO-TP; replies on `0x641` / `0x541`) | `01 3E 00 00 00 00 00 00` |
+| **`0x241`** | I-Bus | 8 | On Diag | Tester | `CIM` | **GMLAN Physical Diag Request → `CIM` (I-Bus)** (ISO-TP; replies on `0x641` / `0x541`) | `01 3E 00 00 00 00 00 00` |
 | `0x242` | P-Bus | 8 | Event / Periodic | `T8 ECM` | `CIM` | Auxiliary powertrain gateway status frame (`T8` TX handle) | `00 00 00 00 00 00 00 00` |
 | **`0x242`** | I-Bus | 8 | On Diag | Tester | `BCM` | **GMLAN Physical Diag Request → `BCM`** (ISO-TP; replies on `0x642` / `0x542`) | `02 1A 90 00 00 00 00 00` |
-| **`0x243`** | P-Bus | 8 | On Diag | Tester | `ESP` / `ABS` | **GMLAN Physical Diag Request → `ESP` / `ABS`** (P-Bus ISO-TP diagnostics) | `01 3E 00 00 00 00 00 00` |
+| **`0x243`** | P-Bus | 8 | On Diag | Tester | `ESP` / `ABS` | **GMLAN Physical Diag Request → `ESP` / `ABS`** (P-Bus ISO-TP; replies on `0x643` / `0x543`) | `01 3E 00 00 00 00 00 00` |
 | **`0x243`** | I-Bus | 8 | On Diag | Tester | `DDM` | **GMLAN Physical Diag Request → `DDM`** (I-Bus ISO-TP; replies on `0x643` / `0x543`) | `01 3E 00 00 00 00 00 00` |
 | **`0x244`** | I-Bus | 8 | On Diag | Tester | `DSM` | **GMLAN Physical Diag Request → `DSM`** (ISO-TP; replies on `0x644` / `0x544`) | `01 3E 00 00 00 00 00 00` |
+| **`0x245`** | P-Bus | 8 | On Diag | Tester | `CIM` | **GMLAN Physical Diag Request → `CIM` (P-Bus)** (ISO-TP; replies on `0x645` / `0x545`) | `01 3E 00 00 00 00 00 00` |
 | **`0x245`** | I-Bus | 8 | On Diag | Tester | `ACC` | **GMLAN Physical Diag Request → `ACC`** (ISO-TP & `0xAE` blower/flap control; replies on `0x645` / `0x545`) | `04 AE 04 02 EE 00 00 00` |
 | **`0x246`** | I-Bus | 8 | On Diag | Tester | `MIU` | **GMLAN Physical Diag Request → `MIU`** (ISO-TP & `0xAE` needle/lamp test; replies on `0x646` / `0x546`) | `02 10 03 00 00 00 00 00` |
-| **`0x247`** | **P + I** | 8 | On Diag | Tester | `ICM2` | **GMLAN Physical Diag Request → `ICM2`** (ISO-TP; write/IO `0x3B`/`0xAE` allowed on P-Bus only; replies `0x647` / `0x547`) | `03 A9 81 7E 00 00 00 00` |
+| **`0x247`** | **P + I** | 8 | On Diag | Tester | `ICM2` | **GMLAN Physical Diag Request → `ICM2`** (ISO-TP; write/IO `0x3B`/`0xAE` allowed on P-Bus only; replies `0x647` / `0x547`) | `03 A9 81 10 00 00 00 00` |
 | **`0x248`** | I-Bus | 8 | On Diag | Tester | `PDM` | **GMLAN Physical Diag Request → `PDM`** (ISO-TP; replies on `0x648` / `0x548`) | `01 3E 00 00 00 00 00 00` |
-| **`0x249`** | I-Bus | 8 | On Diag | Tester | `REC` | **GMLAN Physical Diag Request → `REC`** (ISO-TP & `0xAE` rear lamp/relay control; replies on `0x649` / `0x549`) | `03 A9 81 12 00 00 00 00` |
+| **`0x249`** | P-Bus | 8 | On Diag | Tester | `AHL` | **GMLAN Physical Diag Request → `AHL` (Xenon Headlamp Leveling)** (ISO-TP; replies on `0x649` / `0x549`) | `01 3E 00 00 00 00 00 00` |
+| **`0x249`** | I-Bus | 8 | On Diag | Tester | `REC` | **GMLAN Physical Diag Request → `REC`** (ISO-TP & `0xAE` rear lamp/relay control; replies on `0x649` / `0x549`) | `03 A9 81 10 00 00 00 00` |
 | **`0x24A`** | I-Bus | 8 | On Diag | Tester | `RLDM` | **GMLAN Physical Diag Request → `RLDM`** (ISO-TP; replies on `0x64A` / `0x54A`) | `01 3E 00 00 00 00 00 00` |
 | **`0x24B`** | I-Bus | 8 | On Diag | Tester | `RRDM` | **GMLAN Physical Diag Request → `RRDM`** (ISO-TP; replies on `0x64B` / `0x54B`) | `01 3E 00 00 00 00 00 00` |
 | **`0x24D`** | I-Bus | 8 | On Diag | Tester | `SRM` | **GMLAN Physical Diag Request → `SRM`** (ISO-TP; replies on `0x64D` / `0x54D`) | `01 3E 00 00 00 00 00 00` |
 | **`0x24F`** | I-Bus | 8 | On Diag | Tester | `UEC` | **GMLAN Physical Diag Request → `UEC`** (ISO-TP & `0xAE` front lamp/relay control; replies on `0x64F` / `0x54F`) | `01 3E 00 00 00 00 00 00` |
 | **`0x251`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x11` (`EHU` Entertainment Head Unit)**; replies `0x651` / `0x551` | `01 3E 00 00 00 00 00 00` |
-| **`0x252`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x12` (`AMP1` Under-Seat Amplifier)**; replies `0x652` / `0x552` | `01 3E 00 00 00 00 00 00` |
-| **`0x253`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x13` (`AMP2` Trunk Power Amplifier)**; replies `0x653` / `0x553` | `01 3E 00 00 00 00 00 00` |
-| **`0x254`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x14` (`CDF` / `CDC` CD Player/Changer)**; replies `0x654` / `0x554` | `01 3E 00 00 00 00 00 00` |
-| **`0x255`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x15` (`DVD` Navigation Drive)**; replies `0x655` / `0x555` | `01 3E 00 00 00 00 00 00` |
-| **`0x256`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x16` (`CU` / `PU` Phone / Telematics)**; replies `0x656` / `0x556` | `01 3E 00 00 00 00 00 00` |
-| **`0x257`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x17` (Aux Optical Slave / `SDAR`)**; replies `0x657` / `0x557` | `01 3E 00 00 00 00 00 00` |
-| **`0x258`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x18` (Aux Optical Slave / `DAB`)**; replies `0x658` / `0x558` | `01 3E 00 00 00 00 00 00` |
-| **`0x259`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x19` (Aux Optical Slave)**; replies `0x659` / `0x559` | `01 3E 00 00 00 00 00 00` |
-| **`0x25A`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x1A` (Aux Optical Slave)**; replies `0x65A` / `0x55A` | `01 3E 00 00 00 00 00 00` |
+| **`0x252`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x12` (`CDF` / `CDCF` Front CD Changer)**; replies `0x652` / `0x552` | `01 3E 00 00 00 00 00 00` |
+| **`0x253`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x13` (`AMP1` Under-Seat Amplifier)** *(Phase 2 MY07+ uses `0x253` on I-Bus for `SDAR`)*; replies `0x653` / `0x553` | `01 3E 00 00 00 00 00 00` |
+| **`0x254`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x14` (`AMP2` Trunk Power Amplifier)**; replies `0x654` / `0x554` | `01 3E 00 00 00 00 00 00` |
+| **`0x255`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x15` (`CDCR` Rear CD Changer)**; replies `0x655` / `0x555` | `01 3E 00 00 00 00 00 00` |
+| **`0x256`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x16` (`DVD` Navigation Drive)**; replies `0x656` / `0x556` | `01 3E 00 00 00 00 00 00` |
+| **`0x257`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x17` (`CU` / `PU` Communication / Phone Unit)**; replies `0x657` / `0x557` | `03 A9 81 12 00 00 00 00` |
+| **`0x257`** | I-Bus | 8 | On Diag | Tester | `ACM` (`SDM`) | **GMLAN Physical Diag Request → `ACM` (`SDM` Airbag)** (I-Bus ISO-TP; replies on `0x657` / `0x557`) | `01 3E 00 00 00 00 00 00` |
+| **`0x258`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x18` (`DAB` Digital Audio Broadcast)**; replies `0x658` / `0x558` | `01 3E 00 00 00 00 00 00` |
+| **`0x259`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x19` (Reserved Proxy Slot #9)**; replies `0x659` / `0x559` | `01 3E 00 00 00 00 00 00` |
+| **`0x25A`** | P-Bus | 8 | On Diag | Tester | `ICM2` *(O-Bus Proxy)* | **GMLAN Physical Diag Request → MOST25 Slot `0x1A` (Reserved Proxy Slot #10)**; replies `0x65A` / `0x55A` | `01 3E 00 00 00 00 00 00` |
 | **`0x25B`** | I-Bus | 8 | On Diag | Tester | `SPA` | **GMLAN Physical Diag Request → `SPA`** (Parking Assistance; replies on `0x65B` / `0x55B`) | `01 3E 00 00 00 00 00 00` |
+| **`0x25C`** | I-Bus | 8 | On Diag | Tester | `SLM` | **GMLAN Physical Diag Request → `SLM` (`726` Shift Lever Module)** (ISO-TP; replies on `0x65C` / `0x55C`) | `01 3E 00 00 00 00 00 00` |
+| **`0x25E`** | I-Bus | 8 | On Diag | Tester | `PHM` / `AHM` | **GMLAN Physical Diag Request → `PHM` / `AHM` (`597` Parking Heater)** (ISO-TP; replies on `0x65E` / `0x55E`) | `01 3E 00 00 00 00 00 00` |
+| **`0x25F`** | I-Bus | 8 | On Diag | Tester | `TPMS` | **GMLAN Physical Diag Request → `TPMS`** (ISO-TP; replies on `0x65F` / `0x55F`) | `01 3E 00 00 00 00 00 00` |
 | **`0x280`** | P-Bus | 8 | `20–50 ms` | `ESP` / `ABS` | `T8`, `TCM`, `CIM`, `ICM2` | **4-Corner Wheel Speeds:** 4 × 15-bit BE wheel speeds (`FL b0:b1`, `FR b2:b3`, `RL b4:b5`, `RR b6:b7`; `hi[7]` = valid, `((hi&0x7F)<<8)\|lo`) | `83 E8 83 E8 83 E8 83 E8` |
 | `0x288` | P-Bus | 4–8 | Periodic | `CIM` | `ESP` / Powertrain | Secondary steering column / chassis sync | `00 00 00 00` |
 | **`0x290`** | P-Bus | 8 | `20–50 ms` | `ESP` / `YRS` | `T8`, `ICM2` | **Yaw Rate & Lateral Acceleration:** 4 × 14-bit BE chassis dynamics words (`hi[7]` = valid, `((hi&0x3F)<<8)\|lo`) | `80 00 80 00 80 00 80 00` |
@@ -304,31 +316,38 @@ Standard 11-bit CAN identifiers across **I-Bus (`33.333 kbps`)** and **P-Bus (`5
 | **`0x530`** | I-Bus | 7 | `1000 ms` | `TPMS` | `ICM2`, `MIU` | **TPMS 4-Corner Tire Pressure Status:** `b0` & `b1` corner nibbles (`1` = OK, `2` = Low, `3` = Flat); `b6[7]` (`0x80`) system fault | `01 01 00 00 00 00 00` |
 | **`0x532`** | I-Bus | 3 | `1000 ms` | `BCM` | `ICM2` | **BCM Subsystem Warnings:** `b0[7:5]` mode (`1`/`3` active); `b0[4,3,2]` = SID body/lamp warning flags | `20 00 00` |
 | **`0x535`** | I-Bus | 3 | `1000 ms` | `CIM` / `BCM` | `MIU`, `ICM2` | **Fuel Tank Level & Low-Fuel Flag:** `b0[5]` (`0x20`) active; **`b1` = fuel level** (`0x00` Empty + low-fuel lamp, `0x80` 50%, `0xFF` Full) | `20 C0 00` |
-| **`0x541`** | **P + I** | 5–8 | On `0x241` `0xA9` | `CIM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `CIM`** (`81 00 00 00 7E` = 0 DTCs) | `81 00 00 00 7E` |
+| **`0x541`** | I-Bus | 5–8 | On `0x241` `0xA9` | `CIM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `CIM` (I-Bus)** (`81 00 00 00 7E` = 0 DTCs) | `81 00 00 00 7E` |
 | **`0x542`** | I-Bus | 5–8 | On `0x242` `0xA9` | `BCM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `BCM`** | `81 00 00 00 7E` |
+| **`0x543`** | P-Bus | 5–8 | On `0x243` `0xA9` | `ESP` / `ABS` | Tester | **GMLAN UUDT DTC / DPID Stream ← `ESP` / `ABS`** | `81 00 00 00 7E` |
 | **`0x543`** | I-Bus | 5–8 | On `0x243` `0xA9` | `DDM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `DDM`** | `81 00 00 00 7E` |
 | **`0x544`** | I-Bus | 5–8 | On `0x244` `0xA9` | `DSM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `DSM`** | `81 00 00 00 7E` |
+| **`0x545`** | P-Bus | 5–8 | On `0x245` `0xA9` | `CIM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `CIM` (P-Bus)** | `81 00 00 00 7E` |
 | **`0x545`** | I-Bus | 8 | Periodic / `0xA9` | `ACC` | Tester / Bus | **GMLAN UUDT DTC Stream & Climate Telemetry ← `ACC`** | `81 00 00 00 7E 00 00 00` |
 | **`0x546`** | I-Bus | 5–8 | On `0x246` `0xA9` | `MIU` | Tester | **GMLAN UUDT DTC / DPID Stream ← `MIU`** | `81 00 00 00 7E` |
 | **`0x547`** | **P + I** | 5–8 | On `0x247` `0xA9` | `ICM2` | Tester | **GMLAN UUDT DTC / DPID Stream ← `ICM2`** (`81 <Hi> <Lo> <Sym> <Stat>`, end `81 00 00 00 7E`; count `82 00 <N>`) | `81 00 00 00 7E 00 00 00` |
 | **`0x548`** | I-Bus | 5–8 | On `0x248` `0xA9` | `PDM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `PDM`** | `81 00 00 00 7E` |
+| **`0x549`** | P-Bus | 5–8 | On `0x249` `0xA9` | `AHL` | Tester | **GMLAN UUDT DTC / DPID Stream ← `AHL`** | `81 00 00 00 7E` |
 | **`0x549`** | I-Bus | 5–8 | On `0x249` `0xA9` | `REC` | Tester | **GMLAN UUDT DTC / DPID Stream ← `REC`** | `81 00 00 00 7E` |
 | **`0x54A`** | I-Bus | 5–8 | On `0x24A` `0xA9` | `RLDM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `RLDM`** | `81 00 00 00 7E` |
 | **`0x54B`** | I-Bus | 5–8 | On `0x24B` `0xA9` | `RRDM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `RRDM`** | `81 00 00 00 7E` |
 | **`0x54D`** | I-Bus | 5–8 | On `0x24D` `0xA9` | `SRM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `SRM`** | `81 00 00 00 7E` |
 | **`0x54F`** | I-Bus | 5–8 | On `0x24F` `0xA9` | `UEC` | Tester | **GMLAN UUDT DTC / DPID Stream ← `UEC`** | `81 00 00 00 7E` |
 | **`0x551`** | P-Bus | 8 | On `0x251` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x11` (`EHU`)** | `81 00 00 00 7E 00 00 00` |
-| **`0x552`** | P-Bus | 8 | On `0x252` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x12` (`AMP1`)** | `81 00 00 00 7E 00 00 00` |
-| **`0x553`** | P-Bus | 8 | On `0x253` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x13` (`AMP2`)** | `81 00 00 00 7E 00 00 00` |
-| **`0x554`** | P-Bus | 8 | On `0x254` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x14` (`CDF` / `CDC`)** | `81 00 00 00 7E 00 00 00` |
-| **`0x555`** | P-Bus | 8 | On `0x255` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x15` (`DVD`)** | `81 00 00 00 7E 00 00 00` |
-| **`0x556`** | P-Bus | 8 | On `0x256` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x16` (`CU` / `PU`)** | `81 00 00 00 7E 00 00 00` |
-| **`0x557`** | P-Bus | 8 | On `0x257` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x17` (`SDAR` / Aux)** | `81 00 00 00 7E 00 00 00` |
-| **`0x558`** | P-Bus | 8 | On `0x258` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x18` (`DAB` / Aux)** | `81 00 00 00 7E 00 00 00` |
-| **`0x559`** | P-Bus | 8 | On `0x259` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x19` (Aux Optical)** | `81 00 00 00 7E 00 00 00` |
-| **`0x55A`** | P-Bus | 8 | On `0x25A` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x1A` (Aux Optical)** | `81 00 00 00 7E 00 00 00` |
+| **`0x552`** | P-Bus | 8 | On `0x252` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x12` (`CDF` / `CDCF`)** | `81 00 00 00 7E 00 00 00` |
+| **`0x553`** | P-Bus | 8 | On `0x253` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x13` (`AMP1`)** | `81 00 00 00 7E 00 00 00` |
+| **`0x554`** | P-Bus | 8 | On `0x254` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x14` (`AMP2`)** | `81 00 00 00 7E 00 00 00` |
+| **`0x555`** | P-Bus | 8 | On `0x255` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x15` (`CDCR`)** | `81 00 00 00 7E 00 00 00` |
+| **`0x556`** | P-Bus | 8 | On `0x256` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x16` (`DVD`)** | `81 00 00 00 7E 00 00 00` |
+| **`0x557`** | P-Bus | 8 | On `0x257` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x17` (`CU` / `PU`)** | `81 00 00 00 7E 00 00 00` |
+| **`0x557`** | I-Bus | 5–8 | On `0x257` `0xA9` | `ACM` (`SDM`) | Tester | **GMLAN UUDT DTC / DPID Stream ← `ACM` (Airbag)** | `81 00 00 00 7E` |
+| **`0x558`** | P-Bus | 8 | On `0x258` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x18` (`DAB`)** | `81 00 00 00 7E 00 00 00` |
+| **`0x559`** | P-Bus | 8 | On `0x259` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x19` (Reserved #9)** | `81 00 00 00 7E 00 00 00` |
+| **`0x55A`** | P-Bus | 8 | On `0x25A` `0xA9` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN UUDT DTC / DPID Stream ← MOST25 Slot `0x1A` (Reserved #10)** | `81 00 00 00 7E 00 00 00` |
 | **`0x55B`** | I-Bus | 5–8 | On `0x25B` `0xA9` | `SPA` | Tester | **GMLAN UUDT DTC / DPID Stream ← `SPA`** | `81 00 00 00 7E` |
-| **`0x570`** | I-Bus | 1 | `1000 ms` | `CIM` / `SLM` | `ICM2` | **Node-Alive Monitor (`0x570`):** `b0 >> 5 == 1` (`0x20` healthy) | `20` |
+| **`0x55C`** | I-Bus | 5–8 | On `0x25C` `0xA9` | `SLM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `SLM` (`726` Shift Lever Module)** | `81 00 00 00 7E` |
+| **`0x55E`** | I-Bus | 5–8 | On `0x25E` `0xA9` | `PHM` / `AHM` | Tester | **GMLAN UUDT DTC / DPID Stream ← `PHM` / `AHM`** | `81 00 00 00 7E` |
+| **`0x55F`** | I-Bus | 5–8 | On `0x25F` `0xA9` | `TPMS` | Tester | **GMLAN UUDT DTC / DPID Stream ← `TPMS`** | `81 00 00 00 7E` |
+| **`0x570`** | I-Bus | 1 | `1000 ms` | `CIM` / `ISM` | `ICM2` | **Node-Alive Monitor (`0x570`):** `b0 >> 5 == 1` (`0x20` healthy) | `20` |
 | **`0x571`** | I-Bus | 1 | `1000 ms` | `BCM` | `ICM2` | **Node-Alive Monitor ← `BCM`** (`0x20` healthy) | `20` |
 | `0x572` | I-Bus | 1 | `1000 ms` | Optional Body | `ICM2` | **Node-Alive Monitor (`0x572`)** (`0x20` healthy) | `20` |
 | **`0x573`** | I-Bus | 1 | `1000 ms` | `DDM` | `ICM2` | **Node-Alive Monitor ← `DDM`** (`0x20` healthy) | `20` |
@@ -364,30 +383,37 @@ Standard 11-bit CAN identifiers across **I-Bus (`33.333 kbps`)** and **P-Bus (`5
 | **`0x62D`** | I-Bus | 8 | `3000 ms` (Awake) | `SRM` | **All I-Bus VNMF** | **VNMF Heartbeat — Node `0x0D` (`SRM`)** | `00 00 00 00 00 00 00 00` |
 | **`0x62F`** | I-Bus | 8 | `3000 ms` (Awake) | `UEC` | **All I-Bus VNMF** | **VNMF Heartbeat — Node `0x0F` (`UEC`)** | `00 00 00 00 00 00 00 00` |
 | **`0x63B`** | I-Bus | 8 | `3000 ms` (Awake) | `SPA` | **All I-Bus VNMF** | **VNMF Heartbeat — Node `0x1B` (`SPA`)** | `00 00 00 00 00 00 00 00` |
-| **`0x641`** | **P + I** | 8 | On `0x241` | `CIM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `CIM`** | `01 7E 00 00 00 00 00 00` |
+| **`0x641`** | I-Bus | 8 | On `0x241` | `CIM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `CIM` (I-Bus)** | `01 7E 00 00 00 00 00 00` |
 | **`0x642`** | I-Bus | 8 | On `0x242` | `BCM` | Tester / `CIM` | **GMLAN USDT ISO-TP Diagnostic Response ← `BCM`** | `01 7E 00 00 00 00 00 00` |
+| **`0x643`** | P-Bus | 8 | On `0x243` | `ESP` / `ABS` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `ESP` / `ABS`** | `01 7E 00 00 00 00 00 00` |
 | **`0x643`** | I-Bus | 8 | On `0x243` | `DDM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `DDM`** | `01 7E 00 00 00 00 00 00` |
 | **`0x644`** | I-Bus | 8 | On `0x244` | `DSM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `DSM`** | `01 7E 00 00 00 00 00 00` |
+| **`0x645`** | P-Bus | 8 | On `0x245` | `CIM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `CIM` (P-Bus)** | `01 7E 00 00 00 00 00 00` |
 | **`0x645`** | I-Bus | 8 | On `0x245` | `ACC` | Tester / `CIM` | **GMLAN USDT ISO-TP Diagnostic Response ← `ACC`** (e.g., `02 EE 04` blower ack) | `02 EE 04 00 00 00 00 00` |
 | **`0x646`** | I-Bus | 8 | On `0x246` | `MIU` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `MIU`** | `01 7E 00 00 00 00 00 00` |
 | **`0x647`** | **P + I** | 8 | On `0x247` | `ICM2` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `ICM2`** | `01 7E 00 00 00 00 00 00` |
 | **`0x648`** | I-Bus | 8 | On `0x248` | `PDM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `PDM`** | `01 7E 00 00 00 00 00 00` |
+| **`0x649`** | P-Bus | 8 | On `0x249` | `AHL` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `AHL`** | `01 7E 00 00 00 00 00 00` |
 | **`0x649`** | I-Bus | 8 | On `0x249` | `REC` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `REC`** | `01 7E 00 00 00 00 00 00` |
 | **`0x64A`** | I-Bus | 8 | On `0x24A` | `RLDM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `RLDM`** | `01 7E 00 00 00 00 00 00` |
 | **`0x64B`** | I-Bus | 8 | On `0x24B` | `RRDM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `RRDM`** | `01 7E 00 00 00 00 00 00` |
 | **`0x64D`** | I-Bus | 8 | On `0x24D` | `SRM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `SRM`** | `01 7E 00 00 00 00 00 00` |
 | **`0x64F`** | I-Bus | 8 | On `0x24F` | `UEC` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `UEC`** | `01 7E 00 00 00 00 00 00` |
 | **`0x651`** | P-Bus | 8 | On `0x251` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x11` (`EHU`)** | `01 7E 00 00 00 00 00 00` |
-| **`0x652`** | P-Bus | 8 | On `0x252` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x12` (`AMP1`)** | `01 7E 00 00 00 00 00 00` |
-| **`0x653`** | P-Bus | 8 | On `0x253` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x13` (`AMP2`)** | `01 7E 00 00 00 00 00 00` |
-| **`0x654`** | P-Bus | 8 | On `0x254` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x14` (`CDF` / `CDC`)** | `01 7E 00 00 00 00 00 00` |
-| **`0x655`** | P-Bus | 8 | On `0x255` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x15` (`DVD`)** | `01 7E 00 00 00 00 00 00` |
-| **`0x656`** | P-Bus | 8 | On `0x256` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x16` (`CU` / `PU`)** | `01 7E 00 00 00 00 00 00` |
-| **`0x657`** | P-Bus | 8 | On `0x257` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x17` (`SDAR` / Aux)** | `01 7E 00 00 00 00 00 00` |
-| **`0x658`** | P-Bus | 8 | On `0x258` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x18` (`DAB` / Aux)** | `01 7E 00 00 00 00 00 00` |
-| **`0x659`** | P-Bus | 8 | On `0x259` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x19` (Aux Optical)** | `01 7E 00 00 00 00 00 00` |
-| **`0x65A`** | P-Bus | 8 | On `0x25A` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x1A` (Aux Optical)** | `01 7E 00 00 00 00 00 00` |
+| **`0x652`** | P-Bus | 8 | On `0x252` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x12` (`CDF` / `CDCF`)** | `01 7E 00 00 00 00 00 00` |
+| **`0x653`** | P-Bus | 8 | On `0x253` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x13` (`AMP1`)** | `01 7E 00 00 00 00 00 00` |
+| **`0x654`** | P-Bus | 8 | On `0x254` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x14` (`AMP2`)** | `01 7E 00 00 00 00 00 00` |
+| **`0x655`** | P-Bus | 8 | On `0x255` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x15` (`CDCR`)** | `01 7E 00 00 00 00 00 00` |
+| **`0x656`** | P-Bus | 8 | On `0x256` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x16` (`DVD`)** | `01 7E 00 00 00 00 00 00` |
+| **`0x657`** | P-Bus | 8 | On `0x257` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x17` (`CU` / `PU`)** | `01 7E 00 00 00 00 00 00` |
+| **`0x657`** | I-Bus | 8 | On `0x257` | `ACM` (`SDM`) | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `ACM` (Airbag)** | `01 7E 00 00 00 00 00 00` |
+| **`0x658`** | P-Bus | 8 | On `0x258` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x18` (`DAB`)** | `01 7E 00 00 00 00 00 00` |
+| **`0x659`** | P-Bus | 8 | On `0x259` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x19` (Reserved #9)** | `01 7E 00 00 00 00 00 00` |
+| **`0x65A`** | P-Bus | 8 | On `0x25A` | `ICM2` *(O-Bus Proxy)* | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← MOST25 Slot `0x1A` (Reserved #10)** | `01 7E 00 00 00 00 00 00` |
 | **`0x65B`** | I-Bus | 8 | On `0x25B` | `SPA` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `SPA`** | `01 7E 00 00 00 00 00 00` |
+| **`0x65C`** | I-Bus | 8 | On `0x25C` | `SLM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `SLM` (`726`)** | `01 7E 00 00 00 00 00 00` |
+| **`0x65E`** | I-Bus | 8 | On `0x25E` | `PHM` / `AHM` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `PHM` / `AHM`** | `01 7E 00 00 00 00 00 00` |
+| **`0x65F`** | I-Bus | 8 | On `0x25F` | `TPMS` | Tester | **GMLAN USDT ISO-TP Diagnostic Response ← `TPMS`** | `01 7E 00 00 00 00 00 00` |
 | `0x661` | I-Bus | 8 | Event | `CIM` | Gateway | Auxiliary gateway network management frame | `00 00 00 00 00 00 00 00` |
 | **`0x670`** | I-Bus | 8 | Event | `ICM2` | `BCM` | **Master Clock & Date Write Command:** `b0[7:5]=1` (`0x20`), `b2`=Yr-2000, `b3[7:4]`=Mo, `b4[7:3]`=Day, `b5[7:3]`=Hr, `b6[7:2]`=Min, `b7[7:2]`=Sec, `b7[1]`=Invalid | `20 00 1A C0 30 70 78 00` |
 | **`0x680`** | I-Bus | 8 | Periodic / Sync | `BCM` | `ICM2` | **Extended Calendar & Power Mode Sync:** `b0[7:5]` mode, `b2` Yr, `b3[7:4]` Mo, `b4[7:3]` Day, `b5[7:3]` Hr, `b6` Min, `b7[7:2]` Sec | `C1 08 1A C0 30 70 1E 04` |
@@ -401,7 +427,7 @@ Standard 11-bit CAN identifiers across **I-Bus (`33.333 kbps`)** and **P-Bus (`5
 | `0x742` | **P + I** | 8 | Event / Cal | `BCM` | `ICM2` / Tester | Extended 8-byte engineering & data transport frame ← `BCM` | `00 00 00 00 00 00 00 00` |
 | `0x743` | I-Bus | 8 | Event / Cal | `DDM` | Tester | Extended engineering & calibration status ← `DDM` | `00 00 00 00 00 00 00 00` |
 | `0x744` | I-Bus | 8 | Event / Cal | `DSM` | Tester | Extended engineering & calibration status ← `DSM` | `00 00 00 00 00 00 00 00` |
-| `0x745` | I-Bus | 8 | Event / Cal | `ACC` | `ICM2` / Tester | Extended climate engineering & calibration status ← `ACC` | `00 00 00 00 00 00 00 00` |
+| `0x745` | **P + I** | 8 | Event / Cal | `CIM` (P) / `ACC` (I) | `ICM2` / Tester | Extended engineering & climate calibration status (`CIM` P-Bus `0x0D01E4`; `ACC` I-Bus) | `00 00 00 00 00 00 00 00` |
 | `0x746` | I-Bus | 8 | Event / Cal | `MIU` | Tester | Extended cluster engineering & calibration status ← `MIU` | `00 00 00 00 00 00 00 00` |
 | `0x748` | I-Bus | 8 | Event / Cal | `PDM` | Tester | Extended engineering & calibration status ← `PDM` | `00 00 00 00 00 00 00 00` |
 | `0x749` | I-Bus | 8 | Event / Cal | `REC` | Tester | Extended engineering & calibration status ← `REC` | `00 00 00 00 00 00 00 00` |
@@ -438,7 +464,7 @@ If you want to verify these tables on your own bench modules, map additional sof
 2. **Software & Differential Capture Workflow:**
    - Log frames separately per bus (`P-Bus` vs. `I-Bus` — never merge IDs without channel tags!) using `SavvyCAN`, `python-can`, or a custom serial logger.
    - Establish a **baseline idle log** with ignition ON (`0x060 == 00 60 8A`), then actuate **one single physical control at a time** (e.g., left blinker, high beam, driver window up, `ESP OFF` button) while recording delta bits.
-   - Probe diagnostic endpoints (`0x241`–`0x25B`, `0x7E0`, `0x7E1`) with read-only GMLAN requests (`0x1A` `ReadDID`, `0xA9` `ReadDTC`, `0xAA` `ReadDPID`) and `0x3E` (`TesterPresent`).
+   - Probe diagnostic endpoints (`0x241`–`0x25F`, `0x7E0`, `0x7E1`) with read-only GMLAN requests (`0x1A` `ReadDID`, `0xA9` `ReadDTC` with `$A9 81 12` on `0x7E0`/`0x257` and `$A9 81 10` elsewhere, `0xAA` `ReadDPID`) and `0x3E` (`TesterPresent`).
 
 ### 5.3 Step 2 — Bench Inspection of Your Own Module's Architecture
 When analyzing a physical spare module on the bench via its MCU debug interface (such as Freescale `BDM`, Renesas `E8a`/UART, NEC `78K0`/`V850` debug port, or `SH7055` `AUD`/`JTAG`) to locate CAN descriptor tables and verify bitmasks, load your own bench readout into **Ghidra** using the exact CPU core and endianness for each module:
@@ -461,7 +487,7 @@ Instead of hunting blindly through machine code, search your module's flash imag
 | **`MC9S12` MSCAN (`sh5BE`)** | `MIU`, `ACC`, `BCM` | 16-bit Big-Endian: `stored_u16 = can_id << 5` (`can_id = stored_u16 >> 5`) | `0x108 << 5 = 0x2100`, `0x626 << 5 = 0xC4C0` |
 | **`MC68HC908` `MSCAN08`** | `DDM`, `PDM` | Split `HI[]` & `LO[]` arrays: `can_id = (HI[i] << 3) \| (LO[i] >> 5)` | `0x320` → `HI = 0x64`, `LO = 0x00` |
 | **NEC `78K0` Split Arrays** | `UEC`, `REC` | Split `hi[]` & `lo[]` arrays: `can_id = ((hi << 8) \| lo) >> 5` | `0x370 << 5 = 0x6E00` (`hi=0x6E`, `lo=0x00`) |
-| **Renesas `M16C` (`Vector`)** | `CIM` | Two mailbox bytes: `can_id = (SID0 << 6) \| (SID1 & 0x3F)` | `0x130` → `SID0 = 0x04`, `SID1 = 0x30` |
+| **Renesas `M16C` (`Vector`)** | `CIM` | Little-Endian 2-byte mailbox words: `can_id = ((b[1] & 0x1F) << 6) \| (b[0] & 0x3F)` | `0x245` → `05 09`, `0x241` → `01 09` |
 | **NEC `V850/SF1` `FCAN`** | `ICM2` | 32-bit Little-Endian word: `can_id = (word32 >> 18) & 0x7FF` | `0x460` → `word32` upper half `0x1180` |
 | **`MC68332` & `SH7055`** | `ECM`, `TCM` | Direct Big-Endian `u16` (`T8`) or `u32` (`TCM`) standard 11-bit CAN ID | `0x0110`, `0x00000150` |
 
@@ -475,7 +501,7 @@ Consolidated reference of verified, non-security memory addresses across all 11 
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | **`ECM` (`55569581`)** | Dual `MC68332` | `1 MB` Ext + `256 KB` MCP | `0x15284` | `0x15354` | Unpacked RX RAM `0x00102300`–`0x00102334`; `0x740` RAM `0x001062E0`; RX handlers `0x0328C0`–`0x035088` |
 | **`TCM` (`55560822 AA`)** | `SH7055` | `0x010000`–`0x04FFFF` | `0x04DC04` | `0x04DD30` | TX packers `0x011E96`–`0x012463`; RX struct `0xFFFF8732`; Diag table `0x04DE48`; Sentronic mutex `0x04A56E` |
-| **`CIM` (`12842079 AA`)** | `M16C/6N4` | `0x0D0000`–`0x0FBDFF` | `0x0D05A2` & `0x0D02A4` | `0x0D0782` | TX RAM `0x07F9`–`0x084C`; CAN callbacks `0x0D1F1D`; SAS `0x130` packer `0x0D53B2`–`0x0D54A0` |
+| **`CIM` (`12842079 AA`)** | `M16C/6N4` | `0x0D0000`–`0x0FBDFF` | P `0x0D01E4` & I `0x0D059D` | P `0x0D02A3` & I `0x0D078B` | TX RAM `0x07F9`–`0x084C`; CAN callbacks `0x0D1F1D`; SAS `0x130` packer `0x0D53B2`–`0x0D54A0` |
 | **`ICM2` (`12782531 AA`)** | `V850/SF1` | `0x004EF0`–`0x03F64F` & `0x110000`–`0x1B80C3` | `0x116944` *(FCAN)* | `0x116944` *(FCAN)* | `FCAN` base `0xFF3FF800`; `SID-HPD` `UART1` `0xFFFFF210` & stack `0x38000`–`0x3B900`; Font LUTs `0x148706`/`0x148F06` |
 | **`BCM` (`12779988 AA`)** | `MC9S12` | `0x0E0000`–`0x0FDEFF` | `0x0FA120` | `0x0FA246` | TX DLCs `0x0FA13E`; Handler ptrs `0x0FA16C`; RX DLCs `0x0FA284` |
 | **`MIU` (`12763132 AA`)** | `MC9S12DG128` | `0x004000`–`0x005F62` & `PPAGE 0x38`–`0x3F` | `0x004BCA` | `0x004C79` | TX DLCs `0x4BD8`; RX DLCs `0x4CB1`; Stepper sine LUT `0x5040`; LCD font `0x5140`; `MSCAN0` `0x3B9756`; Diag `0x3C8000` |
