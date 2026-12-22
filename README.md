@@ -1,16 +1,45 @@
-# openLAN93ng — 2003–2006 Saab 9-3 (9440) Master Vehicle Network, CAN Bus & Clean-Room Analysis Specification
+# openLAN93ng — 2003–2011 Saab 9-3 (9440) Master Vehicle Network, GMLAN Protocol & Diagnostic Architecture Specification
 
-[![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
+<p>
+  <a href="https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD"><img src="https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate via PayPal" /></a>
+  <a href="#table-of-contents"><img src="https://img.shields.io/badge/Docs-Table_of_Contents-1f6feb?style=for-the-badge" alt="Table of Contents" /></a>
+  <a href="include/open_lan93ng.h"><img src="https://img.shields.io/badge/C99_Header-open__lan93ng.h-238636?style=for-the-badge" alt="C99 Reference Header" /></a>
+  <a href="images/ng93_bus_architecture.jpg"><img src="https://img.shields.io/badge/Bus_Diagram-Click_to_Zoom-8957e5?style=for-the-badge" alt="Zoomable Bus Architecture Diagram" /></a>
+  <a href="https://github.com/jbsanderson92/openLAN93ng"><img src="https://img.shields.io/badge/Suite-27_Open_Specs-30363d?style=for-the-badge" alt="openLAN93ng 27-Repo Suite" /></a>
+</p>
 
-Complete, clean-room system specification describing how electronic control units in the **2003–2006 Saab 9-3 (`9440` / Trionic 8)** communicate across **P-Bus (`500 kbps`)**, **I-Bus (`33.333 kbps` SWCAN)**, **O-Bus (`22.5 MHz` MOST25)**, and **SID-HPD (`115.2 kbps` UART)**—plus a complete **"How to Do This Yourself" clean-room methodology and cross-module memory address guide** covering all 11 documented controllers. Synthesized from bench diagnostics and live dual-bus vehicle captures.
+> ### A Quick Note From My Workbench
+>
+> Hey everyone — if you've ever chased a weird electrical gremlin on a 2003–2011 Saab 9-3, stared at a dead module wishing these networks weren't locked inside a black box, or wanted to build your own hardware for this platform, you already know why I started mapping all of this out. Every bitfield, memory table, pinout, and C99 header across these 27 `open*` repositories came out of hundreds of late nights and 3 AM sessions in the garage and at the bench—probing harnesses, logging CAN frames one switch press at a time, and buying spare modules from salvage yards so the Saab community never loses these cars to undocumented electronics.
+>
+> Everything here is 100% free and open-source—no paywalls, no gatekeeping, just the real numbers. If these specs saved your weekend, helped you rescue a car, or gave your own build a head start, please consider tossing a few bucks into the tip jar below. It goes straight toward coffee, spare bench modules, test leads, and keeping more 3 AM Saab projects coming. Seriously—thank you for reading, tinkering, and helping keep these cars on the road.
+>
+> [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
+
+---
+
+Master clean-room technical specification for the **2003–2011 Saab 9-3 (`9440` / GM Epsilon)** four-network electrical architecture (**`500 kbps` P-Bus**, **`33.333 kbps` SWCAN I-Bus**, **`22.5 MHz` MOST25 O-Bus**, and **`115.2 kbps` `SID-HPD` differential UART**), covering all **27 public `open*` module repositories** (`36` GMLAN diagnostic shards + `SID-HPD`). Documents physical bus topologies, Vetronix Tech 2 (`MC68332` `CPU32` + `32 MB` `SAAB 148.000` PCMCIA) & `CANdi` (`MC68331` + `3× SJA1000`) VCI internals, clean-room two-tier Security Access (`TIS2000`/`GlobalTIS` SAS lifecycle & wire-level `$27` Seed/Key protocol), exact GMLAN/ISO-TP & `TH8056` timing parameters, `.gbf` / `00_MOD*` SPS programming architecture, and the complete passive & test-mode P-Bus/I-Bus signal matrix (`0x060`–`0x7E9`).
 
 > [!CAUTION]
-> **Safety & Hardware Note:** This specification is provided "as is" without warranty of any kind; use at your own risk. Injecting frames or disconnecting pass-through modules on a live vehicle can drop bus termination, inhibit exterior lighting, trigger airbag/chassis fault latches, or actuate powertrain relays. Always verify wiring continuity, Park/Neutral interlocks, and battery fusing before testing.
+> **Safety & Hardware Note:** This specification is provided "as is" without warranty of any kind; use at your own risk. Both P-Bus and I-Bus pass physically in and out of multiple safety-critical control modules (`CIM`, `TCM`, `ECM`, `BCM`, `ACC`, `UEC`, `REC`); unplugging intermediate nodes breaks bus continuity or removes `120 Ω` termination. Always verify wiring diagrams, battery support (`>= 12.2 V` during programming), and safety interlocks on a fused bench harness before vehicle testing.
+
+---
+
+## Vehicle Network Architecture Diagram (Click to Blow Up / Zoom)
+
+<p align="center">
+  <a href="images/ng93_bus_architecture.jpg">
+    <img src="images/ng93_bus_architecture.jpg" alt="Saab 9-3 (9440) Complete P-Bus, I-Bus, and O-Bus Vehicle Network Architecture Diagram" width="100%" />
+  </a>
+  <br />
+  <sub><b>Saab 9-3 (9440) Master Vehicle Bus Architecture (<code>P-BUS</code> · <code>I-BUS</code> · <code>O-BUS</code>)</b> — <a href="images/ng93_bus_architecture.jpg"><b>Click the diagram (or click here) to open the full-resolution zoomable view</b></a></sub>
+</p>
 
 ---
 
 ## Table of Contents
 
+- [Vehicle Network Architecture Diagram (Click to Blow Up / Zoom)](#vehicle-network-architecture-diagram-click-to-blow-up--zoom)
 - [1. Physical Network Topology & Electrical Backbone](#1-physical-network-topology--electrical-backbone)
   - [1.1 Four-Network Overview](#11-four-network-overview)
   - [1.2 P-Bus Topology & Pass-Through Chain (`500 kbps`)](#12-p-bus-topology--pass-through-chain-500-kbps)
@@ -30,8 +59,17 @@ Complete, clean-room system specification describing how electronic control unit
   - [5.4 Step 3 — Identifying CAN Descriptor Tables & Encoding Formulas](#54-step-3--identifying-can-descriptor-tables--encoding-formulas)
   - [5.5 Step 4 — Master Cross-Module Memory Address Reference (All 11 ECUs)](#55-step-4--master-cross-module-memory-address-reference-all-11-ecus)
   - [5.6 Step 5 — Verifying Signals & Writing Clean-Room C99 Implementations](#56-step-5--verifying-signals--writing-clean-room-c99-implementations)
-- [6. Companion Module Specifications & Ecosystem](#6-companion-module-specifications--ecosystem)
-- [7. Support, Legal Notice & Disclaimer](#7-support-legal-notice--disclaimer)
+- [6. Vetronix Tech 2 (`MC68332` `CPU32`) & CANdi Bridge Architecture](#6-vetronix-tech-2-mc68332-cpu32--candi-bridge-architecture)
+  - [6.1 Tech 2 Mainboard & 32 MB `SAAB 148.000` PCMCIA Linear Flash Architecture](#61-tech-2-mainboard--32-mb-saab-148000-pcmcia-linear-flash-architecture)
+  - [6.2 CANdi RS-232-to-CAN / SW-CAN Bridge Internals](#62-candi-rs-232-to-can--sw-can-bridge-internals)
+- [7. Two-Tier GMLAN Security Architecture & Exact Bus Timing](#7-two-tier-gmlan-security-architecture--exact-bus-timing)
+  - [7.1 Clean-Room Two-Tier Security Model (`TIS` SAS + Wire-Level Service `$27`)](#71-clean-room-two-tier-security-model-tis-sas--wire-level-service-27)
+  - [7.2 Exact GMLAN / ISO-TP Timing Parameters & `TH8056` SWCAN Mode Table](#72-exact-gmlan--iso-tp-timing-parameters--th8056-swcan-mode-table)
+  - [7.3 `$A9 81` UUDT DTC Stream, `.gbf` / `00_MOD*` SPS Containers & Why UDS `$22` Returns `NRC 0x11`](#73-a9-81-uudt-dtc-stream-gbf--00_mod-sps-containers--why-uds-22-returns-nrc-0x11)
+  - [7.4 Supplemental Signal Decode Clarifications (`0x070`, `0x210`/`0x310`, `0x301`, `0x530`, `0x535`)](#74-supplemental-signal-decode-clarifications-0x070-0x2100x310-0x301-0x530-0x535)
+- [8. Platform-Agnostic C99 Reference Header](#8-platform-agnostic-c99-reference-header)
+- [9. Master Saab 9-3 (9440) Open-Source Ecosystem (All 27 Repositories)](#9-master-saab-9-3-9440-open-source-ecosystem-all-27-repositories)
+- [10. Support, Legal Notice & Disclaimer](#10-support-legal-notice--disclaimer)
 
 ---
 
@@ -69,6 +107,8 @@ The 2003–2006 Saab 9-3 (`9440`) separates real-time drivetrain control, cabin 
 - **Optical Ring Isolation:** **No powertrain or body ECU connects to O-Bus.** `ICM` (`736`) is the sole ring master and diagnostic proxy (`P-Bus 0x251–0x25A`). Any break in the optical loop (`ICM → CU/PU → DVD → CDCR → AMP2 → AMP1 → EHU → CDF/CDCF → ICM`, plus optional `DAB`) mutes factory MOST audio and turn-signal click synthesis, but **never** affects engine starting or CAN communication.
 - **`SID-HPD` Differential UART:** `ICM2` wakes `SID` (`541`) with `+5V` on `Pin 9` and exchanges `[DLC][Opcode][Args...][Checksum]` packets (`Checksum = (DLC + sum(payload)) & 0xFF`, `0x1C` `ACK` / `0x1B` `NAK`) at `115,200 bps` over `Pins 7–8`.
 
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
 ---
 
 ## 2. Master ECU & Node Directory
@@ -101,6 +141,8 @@ Every addressable controller across P-Bus, I-Bus, and O-Bus:
 | `597` | **`PHM` / `AHM`** | Parking / Auxiliary Fuel-Fired Heater | I-Bus | Optional heater controller | `0x63E` | `0x57E` | `0x25E` → `0x65E` / `0x55E` |
 | — | **`TPMS`** | Tire Pressure Monitoring System (`0x530` TX) | I-Bus | Optional 4-corner RF receiver | `0x63F` | `0x580` | `0x25F` → `0x65F` / `0x55F` |
 | `353–752` | **O-Bus Slaves** | `EHU`, `CDF`/`CDCF`, `AMP1`, `AMP2`, `CDCR`, `DVD`, `CU`/`PU`, `DAB` | O-Bus | Bridged to P-Bus by `ICM2` (`12761497`+) | — | — | `0x251–0x25A` → `0x651–0x65A` / `0x551–0x55A` *(P-Bus)* |
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
 
 ---
 
@@ -188,6 +230,8 @@ flowchart LR
   - **Functional Broadcast (`0x101` on P-Bus & I-Bus, `0x7DF` OBD-II on P-Bus):** GMLAN functional frames on `0x101` use extended addressing with **`b0 = 0xFE`** target functional address: `FE 01 28` (`DisableNormalComm` — mutes periodic frames during diagnostics), `FE 01 3E` / `FE 02 3E 80` (`TesterPresent`), `FE 01 20` (`ReturnToNormal`). *(OBD-II `0x7DF` uses standard `02 01 0C ...` framing.)*
   - **Physical Request → `USDT` / `UUDT`:** Every GMLAN body/gateway node listens with standard 1-byte ISO-TP PCI on **`0x240 + ID`** (`0x241`–`0x25F`, `0x251–0x25A` on P-Bus for MOST slaves, `0x7E0`/`0x7E1` for `T8`/`TCM`), answers single/multi-frame ISO-TP commands (`0x10`, `0x1A`, `0x3B`, `0x3E`, `0xA5`, `0xAE`) on **`0x640 + ID`** (`0x7E8`/`0x7E9`), and streams `0xA9` DTCs / `0xAA` live DPIDs on **`0x540 + ID`** (`0x5E8`/`0x5E9`), terminating every DTC list with **`81 00 00 00 7E`** (`0 DTCs` when sent alone). For `$A9 81` DTC queries, **`03 A9 81 12`** is sent exclusively to **`ECM` (`0x7E0`)** and **`CU` (`0x257`)**, while **`03 A9 81 10`** is used for all other ECUs.
   - **`0xAE` (`DeviceControl`) Actuation:** Directly commands relays, lamps, steppers, gauges, or Starter Relay `R8` for bench testing; automatically releases if `0x3E` (`TesterPresent`) lapses for **`> 2000 ms`** (or immediately on `CPID 0x00` / `SID 0x20`).
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
 
 ---
 
@@ -417,9 +461,9 @@ Standard 11-bit CAN identifiers across **I-Bus (`33.333 kbps`)** and **P-Bus (`5
 | `0x661` | I-Bus | 8 | Event | `CIM` | Gateway | Auxiliary gateway network management frame | `00 00 00 00 00 00 00 00` |
 | **`0x670`** | I-Bus | 8 | Event | `ICM2` | `BCM` | **Master Clock & Date Write Command:** `b0[7:5]=1` (`0x20`), `b2`=Yr-2000, `b3[7:4]`=Mo, `b4[7:3]`=Day, `b5[7:3]`=Hr, `b6[7:2]`=Min, `b7[7:2]`=Sec, `b7[1]`=Invalid | `20 00 1A C0 30 70 78 00` |
 | **`0x680`** | I-Bus | 8 | Periodic / Sync | `BCM` | `ICM2` | **Extended Calendar & Power Mode Sync:** `b0[7:5]` mode, `b2` Yr, `b3[7:4]` Mo, `b4[7:3]` Day, `b5[7:3]` Hr, `b6` Min, `b7[7:2]` Sec | `C1 08 1A C0 30 70 1E 04` |
-| **`0x690`** | I-Bus | 8 | Periodic / Wake | `CIM` / `BCM` | `ICM2`, `ACC` | **ASCII VIN (Part 1 — Characters 2–9):** e.g., `"S3XX00X0"` | `53 33 58 58 30 30 58 30` |
+| **`0x690`** | I-Bus | 8 | Periodic / Wake | `CIM` / `BCM` | `ICM2`, `ACC` | **ASCII VIN (Part 1 — Characters 2–9):** placeholder `"S3FH49Y0"` (`YS3FH49Y061000000`) | `53 33 46 48 34 39 59 30` |
 | `0x6B0` | Dual | 2–8 | Event | `CIM` | Gateway | Gateway network status frame | `00 00` |
-| **`0x700`** | I-Bus | 8 | Periodic / Wake | `CIM` / `BCM` | `ICM2`, `ACC` | **ASCII VIN (Part 2 — Characters 10–17):** e.g., `"00000001"` | `30 30 30 30 30 30 30 31` |
+| **`0x700`** | I-Bus | 8 | Periodic / Wake | `CIM` / `BCM` | `ICM2`, `ACC` | **ASCII VIN (Part 2 — Characters 10–17):** placeholder `"61000000"` (`YS3FH49Y061000000`) | `36 31 30 30 30 30 30 30` |
 | `0x705` | I-Bus | 8 | Event | Body / `CIM` | `SPA` | Configuration / trailer hitch detection status for `SPA` | `00 00 00 00 00 00 00 00` |
 | `0x710` | Dual | 8 | Event | `CIM` | Gateway | Gateway calibration / engineering frame | `00 00 00 00 00 00 00 00` |
 | **`0x740`** | **P + I** | 6 | `3000 ms` + Event | `ICM2` | `T8`, `BCM`, `MIU`, `ACC` | **Dual-Bus Infotainment & Menu Status Broadcast** (transmitted identically on P-Bus & I-Bus) | `00 00 00 00 00 00` |
@@ -445,6 +489,8 @@ Standard 11-bit CAN identifiers across **I-Bus (`33.333 kbps`)** and **P-Bus (`5
 | **`0x7E8`** | P-Bus | 8 | On `0x7E0`/`0x7DF` | `T8 ECM` | Tester | **Physical ISO-TP / GMLAN / OBD-II USDT Response ← `Trionic 8`** | `04 41 0C 0D 48 00 00 00` |
 | **`0x7E9`** | P-Bus | 8 | On `0x7E1`/`0x7DF` | `TCM` | Tester | **Physical ISO-TP / GMLAN / OBD-II USDT Response ← `TCM`** | `01 7E 00 00 00 00 00 00` |
 
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
 ---
 
 ## 5. How to Do This Yourself: Clean-Room Analysis & Cross-Module Memory Map Guide
@@ -458,7 +504,7 @@ If you want to verify these tables on your own bench modules, map additional sof
 
 ### 5.2 Step 1 — Bench & Live Bus Capture Setup
 1. **Hardware Interfaces:**
-   - **I-Bus (`33.333 kbps` SWCAN):** Pair an `ESP32-S3` (internal `TWAI`, `brp = 120`, `tseg_1 = 15`, `tseg_2 = 4`) or USB-CAN adapter with a `TH8056` / `TH8056KDC` / `TLE6255G` SWCAN transceiver, a **`9.1 kΩ`** bench bus load resistor to `GND`, and `+12V` `HVWU` wake-up support (see [`Saab93miuPCemu`](https://github.com/jbsanderson92/Saab93miuPCemu)).
+   - **I-Bus (`33.333 kbps` SWCAN):** Pair a 3.3 V CAN 2.0B controller (`33,333 bps`, e.g. `80 MHz / 120 / (1 + 15 + 4)`) or J2534/USB-CAN adapter with a `TH8056` / `NCV7356` / `TLE6255G` SWCAN transceiver, a **`9.1 kΩ`** bench bus load resistor to `GND`, and `+12 V` `HVWU` (`0x100`) wake-up support.
    - **P-Bus (`500 kbps` HS-CAN):** Use a standard differential CAN transceiver (`SN65HVD230` / `TJA1050`) with a **`120 Ω`** termination resistor on a standalone bench harness (or `60 Ω` when `CIM` + `T8` are both present).
    - **SID-HPD (`115.2 kbps` UART):** Tap the differential pair (`ICM2` `Pins 7–8`) through a CAN physical-layer transceiver into a `115,200 bps 8N1` UART RX/TX analyzer (`Pin 9` = `+5V` wake).
 2. **Software & Differential Capture Workflow:**
@@ -517,39 +563,172 @@ Consolidated reference of verified, non-security memory addresses across all 11 
 3. **Verify the 8-Second Sleep Rule:** Log the bus for `15 seconds` after setting `0x060` to `00 00 8A` and confirm your custom hardware drops to **zero transmitted frames** so the vehicle's transceivers sleep cleanly.
 4. **Publish Clean-Room Specs:** Express your findings as portable C99 structs/functions, bitfield tables, and protocol timing diagrams—keeping OEM software artifacts strictly local and private.
 
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
 ---
 
-## 6. Companion Module Specifications & Ecosystem
+## 6. Vetronix Tech 2 (`MC68332` `CPU32`) & CANdi Bridge Architecture
 
-For deep-dive MCU memory maps, bit-level hardware shadow registers, GMLAN `0xAE` CPID tables, and drop-in **C99 reference implementations**, refer to each module's dedicated repository:
+### 6.1 Tech 2 Mainboard & 32 MB `SAAB 148.000` PCMCIA Linear Flash Architecture
+- **Host Processor:** Motorola **`MC68332`** (`CPU32` 32-bit Big-Endian core, 24-bit external address bus) driving a `240 × 320` 1-bpp `SED1335` monochrome LCD, keypad matrix, `16550` RS-232 VCI UART, and DLC pin crosspoint switch.
+- **32 MB Banked PCMCIA Card (`33,554,432 B`):** Starts with magic `"T2  "` at `0x00000000` followed at `0x00000018` by `75` fixed-stride `38-byte` (`0x26`) file directory records (`char name[14]`, `uint16_t bank_1mb`, `uint32_t virt_addr`, `uint32_t size_bytes`, `uint16_t crc16`).
+- **Hardware 1 MB Window Translation:** The `32` logical `1 MB` flash banks (`0..31`) map dynamically into the CPU32 window `0x00200000`–`0x002FFFFF`. Far pointers encode the bank index in bits `31..24` (`0xBB2XXXXX`):
+  `phys_offset = ((virt_ptr >> 24) * 0x100000) + ((virt_ptr & 0x00FFFFFF) - 0x00200000)`
+- **Major Clean-Room Partition Roles (`SAAB 148.000`):**
+  - `opsys.dwn` / `api.dwn`: Embedded RTOS kernel permanently mapped unbanked at `0x001C0000`–`0x001F7FE7` for cross-bank `BSR.L`/`JSR` syscalls.
+  - `candiapp.blk`: Downloadable 68k firmware payload sent over RS-232 into the external `CANdi` interface on boot.
+  - `t3apps.dwn` + `scenconv.dwn` + `scens.dwn`: Saab `9440`/`9600` GMLAN & KWP2000 diagnostic engine, `ecu_channel_t[]` bus/CAN-ID routing descriptors, and bitfield/linear PID extractors (`ddepid.ext`, `devschp.ext`, `dtc95.ext`).
+  - `sps.dwn`: Service Programming System (`interpreter_type = 3` Type-C GMLAN bytecode VM).
+  - `saabeoln.ext` (`"thalis"`): Relational 9-table End-of-Line `$1A` → bitmask → `$3B` variant coding database (`292` verified NG9-3 configuration bitfields).
 
-| Repository | Target Module / Tool | Bus(es) | Highlights |
+### 6.2 CANdi RS-232-to-CAN / SW-CAN Bridge Internals
+Because the original Tech 2 VCI predated GMLAN CAN, GM introduced the inline **CANdi (Controller Area Network diagnostic interface)** module between the Tech 2 RS-232 port and the 16-pin OBD-II DLC:
+- **CANdi Hardware:** Motorola **`MC68331`** (`CPU32` co-processor, `64 KB` downloadable application RAM/ROM window @ `0x00010000`, entry `0x00010040`, `256 KB` packet SRAM @ `0x00100000`) coupled to **three standalone Philips `SJA1000` (`Pelican` mode) CAN controllers**:
+  1. **HS-CAN (`500 kbps` P-Bus):** OBD-II `Pin 6` (`CAN-H`) / `Pin 14` (`CAN-L`).
+  2. **SW-CAN (`33.333 kbps` / `83.333 kbps` I-Bus):** OBD-II `Pin 1` through a mode-controlled SWCAN transceiver capable of `10–12.5 V` `0x100` High-Voltage Wake-Up (`HVWU`).
+  3. **MS-CAN (`95.2 / 125 kbps`):** Auxiliary GM mid-speed chassis bus (unused on `9440`).
+- **Host-to-CANdi RS-232 Bottleneck:** All ISO-TP Consecutive Frames (`CF`) traverse the serialized Tech 2 ↔ CANdi UART packet link, establishing the physical **`1.5 ms` (P-Bus) / `5.0 ms` (I-Bus)** minimum inter-`CF` floor expected by OEM bootloaders.
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
+---
+
+## 7. Two-Tier GMLAN Security Architecture & Exact Bus Timing
+
+### 7.1 Clean-Room Two-Tier Security Model (`TIS` SAS + Wire-Level Service `$27`)
+Saab `9440` separates diagnostic authorization into two strictly independent layers:
+1. **Tier 1 — Host Tool Security Access (`TIS2000` / `GlobalTIS` SAS Lifecycle):**
+   - Protected vehicle-level workflows (immobilizer/module marriage, key learning, VIN/configuration programming, and SPS flashing) require the diagnostic tester to hold an authorized **Security Access (`SAS`)** grant issued by `TIS2000` or `GlobalTIS` for the target vehicle's VIN before unlocking restricted diagnostic menus.
+2. **Tier 2 — ECU Wire-Level Challenge-Response (`GMLAN Service $27`):**
+   - On the CAN wire, the tester requests a challenge seed and returns a computed key using standard ISO-TP frames:
+     - **Step 1 (`RequestSeed`):** Tester sends `02 27 <level_odd>` (typically `0x01`, or `0xFB`/`0xFD` for domain-specific levels). The ECU replies `04 67 <level_odd> <SeedHi> <SeedLo>` (a seed of `00 00` indicates security is already unlocked in the active session).
+     - **Step 2 (`SendKey`):** Tester computes the 16-bit response via the module's designated GM algorithm ID and sends `04 27 <level_even> <KeyHi> <KeyLo>` (`level_even = level_odd + 1`). Positive unlock returns `02 67 <level_even>`.
+   - **Standard `$27` Negative Response Codes (`0x7F 27 <NRC>`):**
+     - **`0x35`** (`invalidKey`): Key mismatch; increments module retry fault counter.
+     - **`0x36`** (`exceededNumberOfAttempts`): Maximum failed attempts reached; locks out `$27` and starts security penalty delay.
+     - **`0x37`** (`requiredTimeDelayNotExpired`): Lockout penalty timer (~`10 s`) still active after power-up or prior failed key; tester must maintain session power and retry `$27 01` only after timer expiry (SPS scripts loop `5×` with `2 s` delays).
+
+| Opaque GM `$27` Algo ID | SPS `utility_sec_byte` | Saab 9-3 (`9440`) Modules Using This Algorithm Family |
+| :---: | :---: | :--- |
+| **`0x032F`** | `0x2F` | `TCM` (`SH7055` `55560822 AA` — `$AE 08 33` adaptation reset & SPS flash) |
+| **`0x0339`** | `0x39` | `ECM` (`Trionic 8` `55569581` / `55560558`), `DDM`, `PDM`, `RLDM`, `RRDM` |
+| **`0x0361`** | `0x61` | `BCM` (`12779988 AA` / `12779987 AA` / `12779986 AA` / `12773077 AA`) |
+| **`0x0365`** | `0x65` | `CIM` (`M16C/6N4` `12842079 AA`) |
+| **`0x0374`** | `0x74` | `MIU` (`12763132 AA` / `12759341 AA`), `DSM` (`12765984 CA`) |
+| **`0xFF00`** | `0x00` / `0x01` | `ACC` (`12758248 CA`), `UEC` (`12783250 BE`), `REC` (`12772126 AE`), `SPA`, `SRM`, `DSM` (`12802128 AA`) |
+
+*(Per clean-room IP policy, proprietary seed-to-key cipher mathematics, constants, and SAS authorization token internals are intentionally omitted.)*
+
+### 7.2 Exact GMLAN / ISO-TP Timing Parameters & `TH8056` SWCAN Mode Table
+
+| Timing Parameter | P-Bus (`500 kbps` HS-CAN) | I-Bus (`33.333 kbps` SW-CAN) | Protocol Role |
+| :--- | :---: | :---: | :--- |
+| **`P3_client` Turnaround Gap** | **`12 ms`** | **`20 ms`** | Mandatory minimum idle gap between an ECU response and the next tester request |
+| **`P2` Response Window** | **`250 ms`** | **`350 ms`** | Initial single/first-frame reply timeout (`P2*` `0x7F <SID> 0x78` `responsePending` extends by **`+5,000 ms`** per heartbeat up to `15,000–85,000 ms` flash erase cap) |
+| **Tester FlowControl (`0x30`)** | `BS = 0`, **`STmin = 2 ms`** | `BS = 0`, **`STmin = 5 ms`** | FlowControl advertised by tester during multi-frame `$1A` / `$23` reads |
+| **Inter-`CF` Transmit Floor** | **`1.5 ms`** (`1,500 µs`) | **`5.0 ms`** (`5,000 µs`) | Minimum spacing between tester `0x2x` Consecutive Frames (`max(ECU_STmin, floor)`) so `M16C` / `HCS12` / `78K0` RX FIFOs never overrun |
+| **`HVWU` (`0x100`) & `$A5 03` Settle** | `150 ms` (`$A5 03` boot jump) | **`150 ms`** (`0x100` wake & `$A5 03`) | Mandatory settle delay after `10–12.5 V` `HVWU` pulse or functional `0x101 [FE 02 A5 03]` boot handoff |
+| **`TesterPresent` (`0x3E`)** | `< 2,000 ms` (`1,500–1,800 ms`) | `< 2,000 ms` (`1,500–1,800 ms`) | Maintains `$10`/`$28`/`$AE` diagnostic & bus-silence state (`0x101 [FE 01 3E]`) |
+
+| `TH8056` / `NCV7356` `MODE1` | `MODE0` | Operating Mode | Bus Voltage / Rate | Usage on Saab 9-3 (`9440`) I-Bus |
+| :---: | :---: | :--- | :---: | :--- |
+| `0` | `0` | **Sleep** | Passive (`~30–60 µA`) | Zero TX; internal `> 6.6–7.9 V` high-voltage wake detector active |
+| `1` | `0` | **High-Voltage Wake-Up (`HVWU`)** | **`10.0–12.5 V`** dominant | Transmit empty `0x100` (`DLC = 0`), wait **`150 ms`**, then switch to `(1, 1)` |
+| `0` | `1` | **High-Speed Programming** | `5 V`, **`83.333 kbps`** | Slew-rate wave-shaping bypassed (only if explicitly negotiated via `$A5 02`; most `9440` SWCAN SPS scripts stay at `33.333 kbps`) |
+| `1` | `1` | **Normal Operation** | `5 V`, **`33.333 kbps`** | Standard runtime & diagnostic SWCAN communication |
+
+### 7.3 `$A9 81` UUDT DTC Stream, `.gbf` / `00_MOD*` SPS Containers & Why UDS `$22` Returns `NRC 0x11`
+- **Why ISO 14229 UDS `$22` Fails with `NRC 0x11` (`serviceNotSupported`):** Every controller on the `2003–2011` Saab 9-3 (`9440`) implements **GMW3110 GMLAN** (1-byte DID `$1A` `ReadDataByIdentifier`, `$3B` `WriteDataByIdentifier`, `$A9` `ReadDiagnosticInformation`, `$AA` `ReadDataByPacketIdentifier`, `$AE` `DeviceControl`, `$A5` `ProgrammingMode`), **not** ISO 14229 UDS (`$22`, `$2E`, `$19`, `$2F`). Sending `03 22 F1 90` returns `03 7F 22 11`; VIN is read via **`02 1A 90`**.
+- **UUDT `$A9 81` Unacknowledged DTC Stream:** Sending `03 A9 81 <status_mask>` (`0x12` on `ECM`/`ACM`, `0x10` or `0x1A` on body/chassis nodes) triggers back-to-back raw 8-byte UUDT frames on **`rx_id - 0x100`** (`0x541..0x55F` or `0x5E8`/`0x5E9`, no ISO-TP PCI byte): `[0x81, DTC_Hi, DTC_Lo, FailureType_or_Status, ...]` ending with the mandatory zero-sentinel terminator **`[0x81, 0x00, 0x00, 0x00, 0x7E, ...]`**.
+- **SPS `00_MOD*` Utility & `.gbf` Container Architecture:**
+  - **`00_MOD*` (`GM_UTILITY`):** `24-byte` header (`interpreter_type = 0x0003`, `addr_mode`, `max_msg_bytes` → `chunk_size = max_msg_bytes - 2 - addr_bytes`) followed by `16-byte` Type-C steps (`0x01` setup `diag_addr`/`0xF1`, `0x27` post-`$A5` security unlock, `0xF1` base, `0xF2` download size, `0xF3` GBF header bytes, `0x34` `RequestDownload`, `0xB0` stream `.gbf` via `$36 00`/`$36 80`, `0x3B` write `$98` tester serial & `$99` BCD programming date, and optional post-flash `0xAE` module reset: **`$AE 16`** on `Trionic 8 ECM`, **`$AE F0`** on `UEC` & `REC`).
+  - **`.gbf` (`GM Binary File`):** Big-Endian header `[2B csum][2B mod_id][0x21][4B part_num][2B alpha][1B num_regions]` followed by `num_regions × [4B target_addr, 4B payload_size]` (`20 B` for 1-region files, `28 B` for 2-region files, `84 B` for 9-region banked `ACC`).
+
+### 7.4 Supplemental Signal Decode Clarifications (`0x070`, `0x210`/`0x310`, `0x301`, `0x530`, `0x535`)
+- **`0x070` (`ACM` → I-Bus, `DLC = 4`):** Byte 0 bit 5 (`0x20`) = **Front Passenger Seat Occupied** (gates `ACC` `12758248 CA` automatic passenger heated seat @ `r00:0x00B8EF`).
+- **`0x310` ↔ `0x210` (`ICM2` ↔ `CIM`/`ESP`):** `0x310` `b1[0]` (`0x01`) momentary `>= 250 ms` `ESP` toggle pulse is confirmed by `0x210` `b0[5]` (`0x20` `ESP OFF` latched) and `b0[6]` (`0x40` `ESP` fault); `0x310` `b4[6]` (`0x40`) = `0` enables `ACC` OEM Automatic Heated Seats (`1` = Manual/OFF).
+- **`0x301` (`Trionic 8` → P-Bus, `DLC = 8`):** `Byte 1` encodes calibrated piecewise manifold boost/vacuum gauge pressure (`0..48` = `-2.9..0.0 PSI`, `48..199` = `0.0..+14.5 PSI`, `199..255` = `+14.5..+20.3 PSI`).
+- **`0x530` (`TPMM` → I-Bus, `DLC = 8`):** `b0` warning/load status + `b1..b4` 4-corner tire pressures (`4 kPa/LSB`).
+- **`0x535` (`CIM`/`MIU` Fuel Integration, `DLC = 8`):** `d[1..2]` 16-bit Big-Endian cumulative fuel consumption counter (**`2.6 mL / tick`** roll-over accumulator) + `d[3]` tank level (`%`).
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
+---
+
+## 8. Platform-Agnostic C99 Reference Header
+
+See [`include/open_lan93ng.h`](include/open_lan93ng.h) for shared GMLAN timing constants, `TH8056` transceiver modes, UUDT `$A9 81` parsers, and `.gbf` container header structures.
+
+```c
+#include <stdbool.h>
+#include <stdint.h>
+
+#define GMLAN_PBUS_BITRATE_BPS      500000u
+#define GMLAN_IBUS_BITRATE_BPS      33333u
+#define GMLAN_P3_CLIENT_PBUS_MS     12u
+#define GMLAN_P3_CLIENT_IBUS_MS     20u
+#define GMLAN_P2_TIMEOUT_PBUS_MS    250u
+#define GMLAN_P2_TIMEOUT_IBUS_MS    350u
+#define GMLAN_CF_FLOOR_PBUS_US      1500u
+#define GMLAN_CF_FLOOR_IBUS_US      5000u
+#define GMLAN_HVWU_SETTLE_MS        150u
+
+static inline bool gmlan_is_uudt_dtc_terminator(const uint8_t d[8], uint8_t dlc) {
+    return (dlc >= 4u) && (d[0] == 0x81u) && (d[1] == 0x00u) && (d[2] == 0x00u) && (d[3] == 0x00u);
+}
+```
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
+
+---
+
+## 9. Master Saab 9-3 (9440) Open-Source Ecosystem (All 27 Repositories)
+
+This specification is part of the **openLAN93ng** clean-room vehicle network documentation suite (27 public repositories):
+
+| Repository | Target Module / Specification | Bus(es) | Focus |
 | :--- | :--- | :---: | :--- |
-| **[`openLAN93ng`](https://github.com/jbsanderson92/openLAN93ng)** | **Master Vehicle Network & DIY Guide** | P + I + O + HPD | *(This repository)* Topology, complete CAN ID directory & clean-room analysis / memory-map guide |
-| **[`openICM2`](https://github.com/jbsanderson92/openICM2)** | Infotainment Control Module 2 (`12782531 AA`) | P + I + O + HPD | All 33 TX / 92 RX handles, `SID-HPD` `115.2 kbps` UART spec & Virtual O-Bus emulator |
-| **[`openCIM`](https://github.com/jbsanderson92/openCIM)** | Column Integration Module (`12842079 AA`) | P + I | Gateway routing, `0x130` `SAS` 15-bit/12-bit packing, `0x2B0` cruise & `0x060` ignition master |
-| **[`openECU`](https://github.com/jbsanderson92/openECU)** | Trionic 8 ECM (`55569581`) | P-Bus | Dual-`MC68332` architecture, `0x140` rolling checksum & Starter Relay `R8` (`Pin B50`) |
-| **[`openTCM`](https://github.com/jbsanderson92/openTCM)** | Aisin `AW55-50SN` TCM (`55560822 AA`) | P-Bus | `SH7055` CAN tables, `0x2F0` Sentronic `+/-` paddle-shift commands & manual-swap emulator |
-| **[`openBCM`](https://github.com/jbsanderson92/openBCM)** | Body Control Module (`12779988 AA`) | I-Bus | `0x300` exterior lights, `0x211` blink master, `0x490` door/chime flags & `0x520`/`0x670` master RTC |
-| **[`openMIU`](https://github.com/jbsanderson92/openMIU)** | Main Instrument Unit (`12763132 AA`) | I-Bus | Node `0x06` (`0x626`, `0x246`→`0x646`/`0x546`), `0x450` odometer & `openmiu.h` cluster reference |
-| **[`openUEC`](https://github.com/jbsanderson92/openEUC)** | Underhood Electrical Center (`12783250 BE`) | I-Bus | `0x370` backlight gate/front bulb-out, 4-stage `78K0` output pipeline & underhood relay notes |
-| **[`openREC`](https://github.com/jbsanderson92/openREC)** | Rear Electrical Center (`12772126 AE`) | I-Bus | `0x380` brake & 8-channel rear bulb-out, `PROFET` PWM banks & `0x249` `0xAE` CPID bitmaps |
-| **[`openACC`](https://github.com/jbsanderson92/openACC)** | Automatic Climate Control (`12758248 CA`) | I-Bus | `0x400` A/C requests & complete 63-entry `0x245` `0xAE` CPID table for remote blower/flap control |
-| **[`openDDM`](https://github.com/jbsanderson92/openDDM)** | Driver Door Module (`12772005 BA`) | I-Bus | Master door switches (`0x320`), LHD/RHD adaptation & fail-safe `CPID 0x01` window control |
-| **[`openPDM`](https://github.com/jbsanderson92/openPDM)** | Passenger Door Module (`12772004 BA`) | I-Bus | Passenger door (`0x330`), curb-tilt mirror & fail-safe `CPID 0x01` window control |
-| **[`Saab93miuPCemu`](https://github.com/jbsanderson92/Saab93miuPCemu)** | Standalone MIU Sim-Rig Controller | I-Bus | `ESP32-S3` + `TH8056` `SWCAN` bench wiring, Arduino `TWAI` firmware, SimHub & Python driver |
+| **[`openLAN93ng`](https://github.com/jbsanderson92/openLAN93ng)** | Master Vehicle Network & Diagnostic Guide | P + I + O + HPD | *(This repository)* Topology, Tech 2 / CANdi architecture, GMLAN timing, `$27` flow & full CAN signal matrix |
+| **[`openICM2`](https://github.com/jbsanderson92/openICM2)** | Infotainment Control Module 2 (`12782531 AA`) | P + I + O + HPD | Dual-bus gateway, `0x310` customization, `0x535` fuel & Virtual O-Bus coexistence |
+| **[`openSID`](https://github.com/jbsanderson92/openSID)** | Saab Information Display (`SID` / `SID-HPD`) | I-Bus + HPD | Pre-MOST `0x241` I-Bus SID & `115.2 kbps` differential UART `SID-HPD` display protocol |
+| **[`openCIM`](https://github.com/jbsanderson92/openCIM)** | Column Integration Module (`12842079 AA`) | P + I | P/I gateway, `M16C` 3-bank CRC, `93LC66A` NVM architecture, SAS `0x130` & stalks |
+| **[`openECU`](https://github.com/jbsanderson92/openECU)** | Trionic 8 Engine Control Module (`55569581`) | P-Bus | Dual-`MC68332` T8 telemetry, `0x301` boost, `$23` SRAM / Mode `$01` polling & `$AE` CPIDs |
+| **[`openTCM`](https://github.com/jbsanderson92/openTCM)** | Aisin `AW55-50SN` / `AF40` TCM (`55560822 AA`) | P-Bus | `SH7055` 512 KB map, `0x070000` shift/TCC calibration spec, `0x020B60` checksum & Module-03 flash |
+| **[`openTCS`](https://github.com/jbsanderson92/openTCS)** | ABS / TCS / ESP Stability Module (`0x243`) | P-Bus | `0x280` wheel speeds, `0x380`/`0x091` brake/ESP telemetry & `0x210`/`0x310` ESP-OFF handshake |
+| **[`openEHPS`](https://github.com/jbsanderson92/openEHPS)** | Electro-Hydraulic Power Steering (`0x244`) | P-Bus | Vehicle-speed & steering-angle pump current/RPM regulation & 15 `$1A` DIDs |
+| **[`openAHL`](https://github.com/jbsanderson92/openAHL)** | Automatic Headlamp Leveling / AFL (`0x249`) | P-Bus | Bi-Xenon axle height & steering swivel telemetry, `CPID 0x01` (`0x0102` release) & `$3B` coding |
+| **[`openRDCM`](https://github.com/jbsanderson92/openRDCM)** | Haldex XWD Rear Diff & `SCM` (`0x24F` / `0x7E3`) | P-Bus | XWD clutch / eLSD hydraulic pressure telemetry, 17+17 `$1A` DIDs & `$3B` coding |
+| **[`openBCM`](https://github.com/jbsanderson92/openBCM)** | Body Control Module (`12779988 AA`) | I + P | Exterior lamps `0x300`, blink master `0x211`, RTC `0x520`, active-low `0xFF` `$AE` release & 20 `$3B` |
+| **[`openMIU`](https://github.com/jbsanderson92/openMIU)** | Main Instrument Unit (`12763132 AA`) | I-Bus | Cluster gauges, odometer `0x450`, `0x535` `2.6 mL/tick` fuel integration, 8 `$AE` & 67 `$3B` |
+| **[`openUEC`](https://github.com/jbsanderson92/openEUC)** | Underhood Electrical Center (`12783250 BE`) | I-Bus | Front lamps `0x370`, 4-stage `78K0` output pipeline, 20 `$AE` (`$AE F0` reset) & 13 `$3B` |
+| **[`openREC`](https://github.com/jbsanderson92/openREC)** | Rear Electrical Center (`12772126 AE`) | I-Bus | Rear lamps/brake `0x380`, `PROFET` PWM banks, 22 `$AE` (`$AE F0` reset) & 4 `$3B` |
+| **[`openACC`](https://github.com/jbsanderson92/openACC)** | Automatic Climate Control (`12758248 CA`) | I-Bus | `0x310` `DLC=7` getters, auto heated-seat engine (`0x070` SRS), `0x400`/`0x545` & 63-entry `$AE` table |
+| **[`openDDM`](https://github.com/jbsanderson92/openDDM)** | Driver Door Module (`12772005 BA`) | I-Bus | Master window/mirror/lock arbitration `0x320`, 30 `$1A` DIDs, 15 `$AE` CPIDs & SPS map |
+| **[`openPDM`](https://github.com/jbsanderson92/openPDM)** | Passenger Door Module (`12772004 BA`) | I-Bus | Passenger window/curb-mirror/lock status `0x330`, 30 `$1A` DIDs, 15 `$AE` CPIDs & SPS map |
+| **[`openRDM`](https://github.com/jbsanderson92/openRDM)** | Rear Left & Right Door Modules (`0x24A` / `0x24B`) | I-Bus | `RLDM` (`0x340`) & `RRDM` (`0x350`) anti-pinch window/lock nodes, 31/30 DIDs & 6 `$AE` CPIDs |
+| **[`openDSM`](https://github.com/jbsanderson92/openDSM)** | Driver & Passenger Seat Modules (`0x244` / `0x25A`) | I-Bus | Memory/power seat hall positioning, `AC3=0x20` 2-byte `$34` SPS quirk & 10 `$AE` motor CPIDs |
+| **[`openSPA`](https://github.com/jbsanderson92/openSPA)** | Saab Parking Assistance (`12782474 AA`) | I-Bus | HCS12 `rd34_size=0`/`td36_sub=0x00` GBF stream, `0x500`/`0x183` distance/chime & `$AE` actuators |
+| **[`openACM`](https://github.com/jbsanderson92/openACM)** | Airbag / Sensing & Diagnostic Module (`0x257`) | I-Bus | `0x070` SRS telltale & `b0[5]` passenger occupancy, 36 squib/sensor DIDs & 52 `$3B` `THALIS` configs |
+| **[`openSRM`](https://github.com/jbsanderson92/openSRM)** | Sunroof Module (`12755983 EA`, `0x24D`) | I-Bus | `0x470` roof position/comfort-close broadcast, 28 `$1A` DIDs, 5 `$AE` CPIDs & HCS12 SPS map |
+| **[`openSTC`](https://github.com/jbsanderson92/openSTC)** | Convertible Soft-Top Controller (`0x24E`) | I-Bus | Hydraulic pump/tonneau/bow latch state machine, 20 `$1A` DIDs, 2 `$AE` CPIDs & 7 `$3B` configs |
+| **[`openTPMM`](https://github.com/jbsanderson92/openTPMM)** | Tire Pressure Monitoring Module (`0x25F`) | I-Bus | `0x530` 4-corner RF sensor ID/pressure/temp/battery telemetry, 24 `$1A` DIDs & 9 `$3B` placard configs |
+| **[`openSLM`](https://github.com/jbsanderson92/openSLM)** | Shift Lock / Selector Lever Module (`0x25C`) | I-Bus | `0x230` PRNDM & Sentronic `M`/`+`/`-` gate broadcast, key/shift-lock solenoids & 2 `$AE` CPIDs |
+| **[`openEHU`](https://github.com/jbsanderson92/openEHU)** | Entertainment Head Unit & Telematics (`0x258`+) | I-Bus + O-Bus | MY07+ `EHU` (`0x258`), `UHP` (`0x259`), `SDAR` (`0x253`), `OnStar` (`0x24D`/`0x25D`) & MOST coexistence |
+| **[`openAHM`](https://github.com/jbsanderson92/openAHM)** | Additional / Parking Heater Module (`0x25E`) | I-Bus | Fuel-fired combustion fan/glow-pin/metering-pump/coolant-pump telemetry, ACC wake & 15 `$1A` DIDs |
+
+<p align="right"><sub><a href="#table-of-contents">↑ Back to Table of Contents</a></sub></p>
 
 ---
 
-## 7. Support, Legal Notice & Disclaimer
+## 10. Support, Legal Notice & Disclaimer
 
-If you find this project useful and want to fuel more 3AM clean-room builds, consider donating via PayPal:
+If you find this specification useful and want to fuel more 3AM clean-room builds, consider donating via PayPal:
 
 [![Donate via PayPal](https://img.shields.io/badge/Donate-PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?business=KK8LANY5RT7ZC&no_recurring=0&item_name=to+support+more+3AM+projects&currency_code=USD)
 
 ### Legal Notice & Trademark Disclaimer
 - **Independent Clean-Room Interoperability Specification:** Created solely for vehicle diagnostics, repair, education, bench testing, and aftermarket hardware interoperability (consistent with lawful interoperability analysis principles such as 17 U.S.C. § 1201(f) and right-to-repair).
 - **No OEM Assets Distributed:** No OEM firmware images, calibration archives, copyrighted code, or proprietary diagnostic software tools are hosted, distributed, or linked in this repository.
-- **Security Exclusion:** Anti-theft, vehicle security, key-authentication, and access-control protocols are intentionally excluded from this documentation.
-- **Trademarks:** `Saab`, `General Motors`, `GMLAN`, `Tech 2`, `Trionic`, `Aisin`, `Valeo`, `Delphi`, `Freescale`/`NXP`, `Renesas`, `NEC`, `Motorola`, `ESP32`, and all referenced part numbers are trademarks or property of their respective owners and are used nominatively solely for compatibility identification. This project is independent and not affiliated with or endorsed by any manufacturer.
-- **Warranty & Safety Disclaimer:** Provided strictly **"AS IS"** without warranty of any kind, express or implied. Users are solely responsible for verifying vehicle wiring, bus termination, fusing, safety interlocks, emissions compliance, lighting/odometer regulations, and off-road or bench validation before operation. Always verify wiring diagrams, bus termination, and safety interlocks on your specific model-year vehicle.
+- **Security Exclusion:** Anti-theft, vehicle security, key-authentication, seed-to-key algorithms, and immobilizer access-control secrets are intentionally excluded from this documentation.
+- **Trademarks:** `Saab`, `General Motors`, `GMLAN`, `Tech 2`, `TIS2000`, `GlobalTIS`, `Trionic`, `Aisin`, `Haldex`, `Valeo`, `Delphi`, `Bosch`, `Lear`, `Continental`, `Hella`, `Webasto`, `Eberspächer`, `Freescale`/`NXP`, `Renesas`, `NEC`, `Motorola`, and all referenced part numbers are trademarks or property of their respective owners and are used nominatively solely for compatibility identification. This project is independent and not affiliated with or endorsed by any manufacturer.
+- **Warranty & Safety Disclaimer:** Provided strictly **"AS IS"** without warranty of any kind, express or implied. Users are solely responsible for verifying vehicle wiring, bus termination, fusing, safety interlocks, emissions compliance, lighting/restraint/brake regulations, and off-road or bench validation before operation. Always verify wiring diagrams, bus termination, and safety interlocks on your specific model-year vehicle.
